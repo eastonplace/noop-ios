@@ -261,25 +261,26 @@ final class LiveActivityController {
             activityLastSeenLive = Date()
         }
 
-        let enabled = UnitPrefs.liveActivityEnabled()
-        guard WorkoutLiveActivityVisibility.shouldRemainVisible(
-            enabled: enabled, connected: input.connected,
-            workoutIsActive: input.workoutIsActive) else {
-            logExit(enabled
-                    ? "not shown, no workout and the strap is not connected"
-                    : "not shown, the in-app Live Activity toggle is off")
-            trace(input, "not-shown", enabled ? "reason=no-workout-strap-disconnected" : "reason=in-app-toggle-off")
+        let bannerMode = LiveActivityBannerPolicy.mode(
+            connected: input.connected, workoutIsActive: input.workoutIsActive,
+            heartRateEnabled: UnitPrefs.liveActivityEnabled(),
+            workoutEnabled: UnitPrefs.workoutLiveActivityEnabled())
+        guard bannerMode != .hidden else {
+            logExit("not shown, no enabled banner has an active source")
+            trace(input, "not-shown", "reason=no-enabled-banner")
             // The app ends the heart-rate card itself here: the next one starts with a fresh restart budget.
             if !input.workoutIsActive { restartPolicy.notePassiveCardEndedByApp() }
             await performEnd()
             return .notApplicable
         }
-        guard input.bpm != nil || input.workoutIsActive else {
+        let desiredModeIsWorkout = bannerMode == .workout
+        guard input.bpm != nil || desiredModeIsWorkout else {
+            // A hidden workout card must end even while its replacement waits for a first HR reading.
+            if lastModeWasWorkout == true { await performEnd() }
             trace(input, "not-shown", "reason=no-heart-rate")
             return .notApplicable
         }
 
-        let desiredModeIsWorkout = input.workoutIsActive
         var now = Date()
         let connectionChanged = lastContentState.map { $0.bonded != input.connected } ?? false
         guard connectionChanged || pauseEdges.isPending || LiveActivityPushPolicy.shouldPush(

@@ -29,6 +29,8 @@ struct HistoricalPublicationPreparedState {
     let persistedStrain: [String: ResolvedStrain]
     let importedStrain: [String: ResolvedStrain]
     let canonicalHealth: CanonicalHealthReadModel
+    let chargeBaselineExcludedOwnDays: Set<String>
+    let chargeBaselineHrvRegimeEpoch: Double
 }
 
 @MainActor
@@ -71,6 +73,8 @@ extension Repository {
             || prepared.metricSources != todayHealthMetricSources
             || prepared.persistedStrain != persistedStrainByDay
             || prepared.importedStrain != importedStrainByDay
+            || prepared.chargeBaselineExcludedOwnDays != chargeBaselineExcludedOwnDays
+            || prepared.chargeBaselineHrvRegimeEpoch != chargeBaselineHrvRegimeEpoch
             || prepared.canonicalHealth.presentationRevision
                 != canonicalHealth.presentationRevision
             || receipt.projection.presentationIdentity
@@ -83,6 +87,8 @@ extension Repository {
         days = prepared.days
         sleeps = prepared.sleeps
         vitalRows = prepared.vitals
+        chargeBaselineExcludedOwnDays = prepared.chargeBaselineExcludedOwnDays
+        chargeBaselineHrvRegimeEpoch = prepared.chargeBaselineHrvRegimeEpoch
         importedSleep = prepared.importedSleep
         todayHealthMetricSources = prepared.metricSources
         persistedStrainByDay = prepared.persistedStrain

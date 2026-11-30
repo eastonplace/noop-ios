@@ -1092,7 +1092,7 @@ struct TodayView: View {
         return (rec, carriedCaption(prior))
     }
 
-    // MARK: A1/A3 Charge breakdown drivers (DERIVED from the displayed row, never a second read)
+    // MARK: A1/A3 Charge breakdown drivers (stored with the displayed score)
 
     /// The row the breakdown reads, mirroring the ring: today's own when scored, else the carried last-
     /// scored day (#543) so the sheet matches the carried ring instead of being empty at the rollover.
@@ -1100,14 +1100,17 @@ struct TodayView: View {
 
     /// Identity of the breakdown row's Charge: the stored breakdown is loaded again when it changes.
     private var chargeBreakdownKey: String? {
-        chargeBreakdownRow.map { "\($0.day)|\($0.recovery.map { String($0) } ?? "-")" }
+        chargeBreakdownRow.map {
+            "\($0.day)|\($0.recovery.map { String($0) } ?? "-")|\(repo.todayHealthMetricSources[$0.day]?.recovery ?? "")|\(repo.refreshSeq)"
+        }
     }
 
     /// The engine's stored breakdown when it explains exactly the Charge the ring shows (review round 4, 3): the
     /// drivers the fold that scored the day (strap, Apple Watch or wearable import) built against that same
     /// number. Nothing here is recomputed, so the sheet can't describe a term or baseline the ring didn't use.
     private var matchedChargeBreakdown: IntelligenceEngine.StoredChargeBreakdown? {
-        guard let row = chargeBreakdownRow, let recovery = row.recovery,
+        guard chargeBreakdownLoadedKey == chargeBreakdownKey,
+              let row = chargeBreakdownRow, let recovery = row.recovery,
               let stored = chargeBreakdown, stored.day == row.day,
               abs(stored.score - recovery) < 0.001 else { return nil }
         return stored
@@ -1386,9 +1389,7 @@ struct TodayView: View {
 
     private func computeCalibration() -> Int? {
         guard usesCurrentDayResolution else { return nil }
-        return RecoveryScorer.calibrationNights(nightlyHrv: repo.days.map(\.avgHrv),
-                                                dayKeys: repo.days.map(\.day),
-                                                hasRecovery: displayDay?.recovery != nil)
+        return repo.chargeCalibrationNights(asOf: selectedDayKey, hasRecovery: displayDay?.recovery != nil)
     }
 
     private func buildDerived() -> TodayDerived {
@@ -2761,14 +2762,13 @@ struct TodayView: View {
             .background(StrandPalette.surfaceBase.ignoresSafeArea())
             .task(id: chargeBreakdownKey) {
                 let key = chargeBreakdownKey
-                let day = chargeBreakdownRow?.day
                 let loaded: IntelligenceEngine.StoredChargeBreakdown?
-                if let day {
-                    loaded = await appModel?.intelligence.storedChargeBreakdown(day: day)
+                if let row = chargeBreakdownRow, let score = row.recovery {
+                    loaded = await repo.chargeBreakdown(day: row.day, matching: score)
                 } else {
                     loaded = nil
                 }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, key == chargeBreakdownKey else { return }
                 chargeBreakdown = loaded
                 chargeBreakdownLoadedKey = key
             }

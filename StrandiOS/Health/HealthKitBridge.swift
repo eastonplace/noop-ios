@@ -1,6 +1,8 @@
 #if os(iOS)
 import Foundation
 import HealthKit
+import CoreLocation
+import WorkoutRouteExport
 import NoopPhase34Core
 import WhoopStore
 import StrandAnalytics
@@ -8,6 +10,34 @@ import StrandImport
 
 enum HealthKitWritebackComponent: String, CaseIterable {
     case vitals, sleep, heartRate, workouts
+}
+
+/// Written before the first route reaches HealthKit. A denied new permission must not block older
+/// workout cleanup, but a revoked permission after an export must keep its cleanup cursor pending.
+enum HealthKitRouteWritebackHistory {
+    static let defaultsKey = "noop.healthKitRoutes.attemptedWrite.v1"
+
+    static func hasAttemptedWrite(defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: defaultsKey)
+    }
+
+    static func recordAttempt(defaults: UserDefaults = .standard) throws {
+        guard !hasAttemptedWrite(defaults: defaults) else { return }
+        defaults.set(true, forKey: defaultsKey)
+        guard defaults.synchronize(), hasAttemptedWrite(defaults: defaults) else {
+            // A failed flush must not let the next attempt treat an in-memory flag as durable.
+            defaults.removeObject(forKey: defaultsKey)
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+
+    static func cleanupRequired(status: HKAuthorizationStatus, hasAttemptedWrite: Bool) -> Bool {
+        hasAttemptedWrite || status == .sharingAuthorized
+    }
+
+    static func cleanupCanProceed(status: HKAuthorizationStatus, hasAttemptedWrite: Bool) -> Bool {
+        status == .sharingAuthorized || !cleanupRequired(status: status, hasAttemptedWrite: hasAttemptedWrite)
+    }
 }
 
 enum ExactPublicationError: Error {
@@ -119,8 +149,10 @@ enum HealthKitSourceDeletionChunkPlanner {
         for category: HealthKitSourceDeletionCategory
     ) -> Int {
         switch category {
-        case .vitals, .workouts:
+        case .vitals:
             return 4
+        case .workouts:
+            return 5
         case .sleep, .heartRate:
             return 1
         }
@@ -198,6 +230,7 @@ enum HealthKitWorkoutReplayComponent: String, CaseIterable, Hashable, Sendable {
     case activeEnergy
     case distanceWalkingRunning
     case distanceCycling
+    case route
 }
 
 /// Stable NOOP-owned identities deleted before every workout rebuild. The plan
@@ -225,6 +258,8 @@ struct HealthKitWorkoutReplayPlan: Equatable, Sendable {
             return "noop:\(noopDeviceId):workout-distance-walking-running:\(startTimestamp)"
         case .distanceCycling:
             return "noop:\(noopDeviceId):workout-distance-cycling:\(startTimestamp)"
+        case .route:
+            return "noop:\(noopDeviceId):workout-route:\(startTimestamp)"
         }
     }
 
@@ -347,27 +382,43 @@ enum HealthKitWritebackPlanner {
         return byTimestamp.keys.sorted().compactMap { byTimestamp[$0] }
     }
 
+    struct SourcedWorkout: Equatable, Sendable {
+        let sourceDeviceId: String
+        let row: WorkoutRow
+    }
+
     static func workouts(store: WhoopStore, importedIds: [String], computedIds: [String],
                          from: Int, to: Int, limit: Int = 500, excludingSource: String)
         async throws -> [WorkoutRow] {
+        try await sourcedWorkouts(store: store, importedIds: importedIds, computedIds: computedIds,
+                                 from: from, to: to, limit: limit, excludingSource: excludingSource).map(\.row)
+    }
+
+    static func sourcedWorkouts(store: WhoopStore, importedIds: [String], computedIds: [String],
+                                from: Int, to: Int, limit: Int = 500, excludingSource: String)
+        async throws -> [SourcedWorkout] {
         func key(_ row: WorkoutRow) -> String { "\(row.startTs):\(row.sport)" }
-        var merged: [String: WorkoutRow] = [:]
+        var merged: [String: SourcedWorkout] = [:]
         for id in computedIds {
             try Task.checkCancellation()
             for row in try await store.workouts(deviceId: id, from: from, to: to, limit: limit)
-            where row.source != excludingSource && merged[key(row)] == nil { merged[key(row)] = row }
+            where row.source != excludingSource && merged[key(row)] == nil {
+                merged[key(row)] = SourcedWorkout(sourceDeviceId: id, row: row)
+            }
             try Task.checkCancellation()
         }
-        var imported: [String: WorkoutRow] = [:]
+        var imported: [String: SourcedWorkout] = [:]
         for id in importedIds {
             try Task.checkCancellation()
             for row in try await store.workouts(deviceId: id, from: from, to: to, limit: limit)
-            where row.source != excludingSource && imported[key(row)] == nil { imported[key(row)] = row }
+            where row.source != excludingSource && imported[key(row)] == nil {
+                imported[key(row)] = SourcedWorkout(sourceDeviceId: id, row: row)
+            }
             try Task.checkCancellation()
         }
         for (key, row) in imported { merged[key] = row }
         return Array(merged.values.sorted {
-            $0.startTs == $1.startTs ? $0.sport < $1.sport : $0.startTs < $1.startTs
+            $0.row.startTs == $1.row.startTs ? $0.row.sport < $1.row.sport : $0.row.startTs < $1.row.startTs
         }.prefix(max(0, limit)))
     }
 }
@@ -485,6 +536,7 @@ final class HealthKitBridge: ObservableObject {
         for id in HealthKitBridge.quantityReadIds { if let t = HKObjectType.quantityType(forIdentifier: id) { s.insert(t) } }
         if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { s.insert(sleep) }
         s.insert(HKObjectType.workoutType())
+        s.insert(HKSeriesType.workoutRoute())
         return s
     }
 
@@ -495,6 +547,7 @@ final class HealthKitBridge: ObservableObject {
         }
         if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { s.insert(sleep) }
         s.insert(HKObjectType.workoutType())
+        s.insert(HKSeriesType.workoutRoute())
         return s
     }
 
@@ -617,7 +670,9 @@ final class HealthKitBridge: ObservableObject {
 
         // Deletion reconciliation must observe every imported type, not only the score-moving subset:
         // a deleted body-composition or sleep object still has to retract its local Apple projection.
+        // Route access supports cleanup of our own exports. External routes do not drive scoring.
         let types = readTypes.compactMap { $0 as? HKSampleType }
+            .filter { $0.identifier != HKSeriesType.workoutRoute().identifier }
 
         for type in types {
             let key = type.identifier
@@ -1388,6 +1443,14 @@ final class HealthKitBridge: ObservableObject {
         }
         try Task.checkCancellation()
         let type = types[componentIndex]
+        if type.identifier == HKSeriesType.workoutRoute().identifier,
+           !HealthKitRouteWritebackHistory.cleanupRequired(status: store.authorizationStatus(for: type),
+               hasAttemptedWrite: HealthKitRouteWritebackHistory.hasAttemptedWrite()) {
+            // The new permission was never used. Existing workout cleanup needs no added grant.
+            return SourceDeletionPage(deletedCount: 0, continuationCursor: nextDeletionCursor(
+                category: category, interval: interval, nextComponentIndex: componentIndex + 1,
+                componentCount: types.count))
+        }
         guard store.authorizationStatus(for: type) == .sharingAuthorized else {
             throw ExactPublicationError.authorizationUnavailable
         }
@@ -1505,6 +1568,7 @@ final class HealthKitBridge: ObservableObject {
                 HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned),
                 HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning),
                 HKQuantityType.quantityType(forIdentifier: .distanceCycling),
+                HKSeriesType.workoutRoute(),
             ].compactMap { $0 }
         case .heartRate:
             return [HKQuantityType.quantityType(forIdentifier: .heartRate)].compactMap { $0 }
@@ -1513,11 +1577,14 @@ final class HealthKitBridge: ObservableObject {
 
     static func sourceDeletionAuthorizationAvailable(
         for category: HealthKitSourceDeletionCategory,
+        hasAttemptedRouteWrite: Bool = HealthKitRouteWritebackHistory.hasAttemptedWrite(),
         authorizationStatus: (HKSampleType) -> HKAuthorizationStatus
     ) -> Bool {
         let types = sourceDeletionTypes(for: category)
         return !types.isEmpty && types.allSatisfy {
-            authorizationStatus($0) == .sharingAuthorized
+            let status = authorizationStatus($0)
+            return status == .sharingAuthorized || ($0.identifier == HKSeriesType.workoutRoute().identifier
+                && HealthKitRouteWritebackHistory.cleanupCanProceed(status: status, hasAttemptedWrite: hasAttemptedRouteWrite))
         }
     }
 
@@ -1639,7 +1706,7 @@ final class HealthKitBridge: ObservableObject {
 
         case .workouts:
             let queryStart = max(bounds.startTimestamp, cursorTimestamp ?? Int.min)
-            let rawRows = try await HealthKitWritebackPlanner.workouts(
+            let sourcedRows = try await HealthKitWritebackPlanner.sourcedWorkouts(
                 store: whoopStore,
                 importedIds: importedIds,
                 computedIds: computedIds,
@@ -1648,6 +1715,7 @@ final class HealthKitBridge: ObservableObject {
                 limit: limit,
                 excludingSource: Self.appleWorkoutSource
             )
+            let rawRows = sourcedRows.map(\.row)
             let rows = rawRows.filter {
                 isAfterCursor(
                     timestamp: $0.startTs,
@@ -1657,7 +1725,8 @@ final class HealthKitBridge: ObservableObject {
             }
             try Task.checkCancellation()
             HealthKitWritebackFingerprint.reset()
-            try await writeWorkoutRows(rows, durableStore: whoopStore)
+            let routePlans = try await loadWorkoutRoutePlans(sourcedRows, durableStore: whoopStore)
+            try await writeWorkoutRows(rows, durableStore: whoopStore, routePlans: routePlans)
             try Task.checkCancellation()
             if rawRows.count == limit, let last = rawRows.last {
                 return SourceRebuildPage(
@@ -2345,23 +2414,31 @@ final class HealthKitBridge: ObservableObject {
     private func writeWorkouts(whoopStore: WhoopStore, importedIds: [String], computedIds: [String],
                                fromTs: Int, toTs: Int, limit: Int = 500) async throws {
         guard store.authorizationStatus(for: .workoutType()) == .sharingAuthorized else { return }
-        let rows = try await HealthKitWritebackPlanner.workouts(
+        let sourcedRows = try await HealthKitWritebackPlanner.sourcedWorkouts(
             store: whoopStore, importedIds: importedIds, computedIds: computedIds,
             from: fromTs, to: toTs, limit: limit, excludingSource: HealthKitBridge.appleWorkoutSource)
+        let rows = sourcedRows.map(\.row)
         guard !rows.isEmpty else { return }
-        let fingerprint = HealthKitWritebackFingerprint.fingerprint(rows.map {
+        let routePlans = try await loadWorkoutRoutePlans(sourcedRows, durableStore: whoopStore)
+        let routePermission = store.authorizationStatus(for: HKSeriesType.workoutRoute())
+        let fields = rows.map {
             "\($0.startTs)|\($0.endTs)|\($0.sport)|\($0.energyKcal ?? -1)|\($0.distanceM ?? -1)"
                 + (WorkoutPauseStore.load(startTs: $0.startTs, sport: $0.sport).map { "|p\($0.intervals.count)" } ?? "")
-        })
+        } + ["routes-v1:permission=\(routePermission.rawValue)"] + rows.flatMap { row in
+            let key = RouteStore.key(startTs: row.startTs, sport: row.sport)
+            return ["route:\(key)"] + HealthRouteMeasurements.fingerprintFields(routePlans[key] ?? [])
+        }
+        let fingerprint = HealthKitWritebackFingerprint.fingerprint(fields)
         guard HealthKitWritebackFingerprint.shouldWrite(.workouts, fingerprint: fingerprint) else { return }
 
-        try await writeWorkoutRows(rows, durableStore: whoopStore)
+        try await writeWorkoutRows(rows, durableStore: whoopStore, routePlans: routePlans)
         HealthKitWritebackFingerprint.markSuccess(.workouts, fingerprint: fingerprint)
     }
 
     private func writeWorkoutRows(
         _ rows: [WorkoutRow],
-        durableStore: WhoopStore
+        durableStore: WhoopStore,
+        routePlans: [String: [[RecordedRoutePoint]]]
     ) async throws {
         guard !rows.isEmpty,
               store.authorizationStatus(for: .workoutType()) == .sharingAuthorized else { return }
@@ -2371,6 +2448,8 @@ final class HealthKitBridge: ObservableObject {
             startTimestamps: rows.map(\.startTs)
         )
         try await deleteWorkoutReplayArtifacts(replayPlan, durableStore: durableStore)
+
+        var firstRouteError: Error?
 
         for row in rows {
             try Task.checkCancellation()
@@ -2423,10 +2502,90 @@ final class HealthKitBridge: ObservableObject {
                     WorkoutPauseStore.load(startTs: row.startTs, sport: row.sport), start: start, end: end)
                 if !pauseEvents.isEmpty { try await builder.addWorkoutEvents(pauseEvents) }
                 try await builder.endCollection(at: end)
-                _ = try await builder.finishWorkout()
+                let workout = try await builder.finishWorkout()
+                if let workout, store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized {
+                    let key = RouteStore.key(startTs: row.startTs, sport: row.sport)
+                    do {
+                        try await writeWorkoutRoutes(routePlans[key] ?? [], workout: workout,
+                            externalUUID: replayPlan.externalUUID(component: .route, startTimestamp: row.startTs))
+                    } catch {
+                        // Keep the saved workout. Do not mark the whole plan successful; a retry deletes
+                        // every NOOP-owned route segment before rebuilding, including a partial first save.
+                        if firstRouteError == nil { firstRouteError = error }
+                    }
+                }
                 try Task.checkCancellation()
             } catch {
                 builder.discardWorkout()
+                throw error
+            }
+        }
+        if let firstRouteError { throw firstRouteError }
+        // A grant can change during the async builder calls. Keep replay pending until every route
+        // can be cleaned and rebuilt; workout deletion alone is not proof that route series are gone.
+        try requireWorkoutRouteCleanupAuthorization()
+    }
+
+    /// Source leases enclose the writer. Preserve the winning row's origin so the global side-store key
+    /// cannot attach another source's coordinates when two workouts share a start time and sport.
+    private func loadWorkoutRoutePlans(_ sourced: [HealthKitWritebackPlanner.SourcedWorkout],
+                                      durableStore: WhoopStore) async throws -> [String: [[RecordedRoutePoint]]] {
+        let routes = RouteStore.loadMap()
+        var scopesBySource: [String: HistoricalCursorScope] = [:]
+        var owners: [String: HistoricalCursorScope] = [:]
+        for item in sourced where item.row.source == "manual" {
+            let key = RouteStore.key(startTs: item.row.startTs, sport: item.row.sport)
+            guard routes[key]?.ownerScope?.deviceId == item.sourceDeviceId else { continue }
+            if scopesBySource[item.sourceDeviceId] == nil {
+                scopesBySource[item.sourceDeviceId] = try await durableStore.historicalCursorScope(deviceId: item.sourceDeviceId)
+            }
+            owners[key] = scopesBySource[item.sourceDeviceId]
+        }
+        return Self.workoutRoutePlans(sourced.map(\.row), routes: routes, sourceOwners: owners)
+    }
+
+    /// Only an owned manual route in the same source lifecycle can publish automatically.
+    nonisolated static func workoutRoutePlans(
+        _ rows: [WorkoutRow], routes: [String: WorkoutRoute], sourceOwners: [String: HistoricalCursorScope]
+    ) -> [String: [[RecordedRoutePoint]]] {
+        var plans: [String: [[RecordedRoutePoint]]] = [:]
+        for row in rows where row.source == "manual" {
+            let key = RouteStore.key(startTs: row.startTs, sport: row.sport)
+            guard let route = routes[key], route.hasExportableMeasurements,
+                  let owner = route.ownerScope, owner == sourceOwners[key],
+                  let recorded = route.pointSegments else { continue }
+            let segments = HealthRouteMeasurements.segments(recorded,
+                workoutStart: TimeInterval(row.startTs), workoutEnd: TimeInterval(row.endTs))
+            if !segments.isEmpty { plans[key] = segments }
+        }
+        return plans
+    }
+
+    private func writeWorkoutRoutes(_ segments: [[RecordedRoutePoint]], workout: HKWorkout,
+                                    externalUUID: String) async throws {
+        guard !segments.isEmpty else { return }
+        try HealthKitRouteWritebackHistory.recordAttempt()
+        for (index, segment) in segments.enumerated() {
+            try Task.checkCancellation()
+            let builder = HKWorkoutRouteBuilder(healthStore: store, device: .local())
+            do {
+                // One route series per measured segment preserves pauses and lost-signal gaps.
+                for offset in stride(from: 0, to: segment.count, by: 500) {
+                    try Task.checkCancellation()
+                    let locations = segment[offset..<min(offset + 500, segment.count)].map { point in
+                        CLLocation(coordinate: .init(latitude: point.latitude, longitude: point.longitude),
+                                   altitude: 0, horizontalAccuracy: point.horizontalAccuracyM!, verticalAccuracy: -1,
+                                   timestamp: Date(timeIntervalSince1970: Double(point.timestampMs) / 1_000))
+                    }
+                    try await builder.insertRouteData(locations)
+                }
+                try Task.checkCancellation()
+                _ = try await builder.finishRoute(with: workout, metadata: [
+                    HKMetadataKeyExternalUUID: externalUUID,
+                    "noopRouteSegment": index,
+                ])
+            } catch {
+                builder.discard()
                 throw error
             }
         }
@@ -2455,7 +2614,10 @@ final class HealthKitBridge: ObservableObject {
         _ plan: HealthKitWorkoutReplayPlan,
         durableStore: WhoopStore
     ) async throws {
+        try requireWorkoutRouteCleanupAuthorization()
         let targets: [(HealthKitWorkoutReplayComponent, HKSampleType?)] = [
+            // Remove series explicitly before their workout, without relying on cascade behavior.
+            (.route, HKSeriesType.workoutRoute()),
             (.workout, .workoutType()),
             (
                 .activeEnergy,
@@ -2490,6 +2652,14 @@ final class HealthKitBridge: ObservableObject {
                 durableStore: durableStore
             )
             try Task.checkCancellation()
+        }
+    }
+
+    private func requireWorkoutRouteCleanupAuthorization() throws {
+        guard HealthKitRouteWritebackHistory.cleanupCanProceed(
+            status: store.authorizationStatus(for: HKSeriesType.workoutRoute()),
+            hasAttemptedWrite: HealthKitRouteWritebackHistory.hasAttemptedWrite()) else {
+            throw ExactPublicationError.authorizationUnavailable
         }
     }
 

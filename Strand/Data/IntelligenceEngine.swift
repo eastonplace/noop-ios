@@ -491,7 +491,8 @@ final class IntelligenceEngine: ObservableObject {
     /// v3 (AN-05): Effort's cycle runs from the day's main-night onset to the next day's cycle start.
     /// v4 (D3b): the daily calorie total fills resting energy for the hours without valid heart rate.
     /// v5: R-R quality and nightly physiology. v6: classified, rate-checked, sleep-aware step totals.
-    nonisolated static let analyzeScanVersion = "cache-v6"
+    /// v7: PSG-supported deep prior and bounded, source-aware Charge baseline windows.
+    nonisolated static let analyzeScanVersion = "cache-v7"
 
     /// F2: each scored night's raw skin-temperature mean (°C), persisted under the computed id so the skin
     /// baseline folds the whole history, as HRV / resting HR / respiration do from the computed rows.
@@ -1399,6 +1400,21 @@ final class IntelligenceEngine: ObservableObject {
         let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
         let regDevices = (try? registry.all()) ?? []
         let regActiveId = (try? registry.activeDeviceId()) ?? deviceId
+        // WHOOP 5 legacy daily HRV must not seed nights scored from labelled, verified-unit beats.
+        // Resolve per source so an active 5/MG cannot reset a historical WHOOP 4 owner's baseline.
+        var hrvRegimeEpochBySource: [String: Double] = [:]
+        do {
+            let ids = Set(regDevices.map(\.id) + [deviceId, regActiveId] + [sourceContext?.deviceId].compactMap { $0 })
+            for id in ids.sorted() {
+                if let first = try await store.whoop5HRVRegimeStart(deviceId: id),
+                   let epoch = ChargeBaselines.hrvRegimeEpoch(firstTimestamp: first, calendar: analysisCalendar) {
+                    hrvRegimeEpochBySource[id] = epoch
+                }
+            }
+        } catch {
+            NSLog("IntelligenceEngine: HRV regime read failed: \(error)")
+            return false
+        }
 
         // Resolve today's real LOCAL civil-day boundary (#277). A fixed-offset epoch floor is wrong on a
         // daylight-saving transition because the offset at `referenceNow` may differ from the offset at
@@ -2125,23 +2141,12 @@ final class IntelligenceEngine: ObservableObject {
                                  hrvDiag: scan.hrvDiag))
         }
 
-        // ── Seed the baseline from the UNION of imported nightly history + the values just computed.
-        // THIS is the BLE-only recovery fix: the "-noop" nightly avgHrv/restingHr finally feed the
-        // baseline so a strap-only user crosses Baselines.minNightsSeed and recovery lights up.
-        // IMPORTED values win per day: write them first, then fill ONLY days the import doesn't cover
-        // (Swift has no putIfAbsent , `dict[day] == nil` is true only when the KEY is absent, so a day
-        // imported with a nil avgHrv stays imported, not overwritten by the computed value).
-        var histHrvByDay: [String: Double?] = [:]
-        var histRhrByDay: [String: Double?] = [:]
-        var histRespByDay: [String: Double?] = [:]
-        for d in hist {
-            histHrvByDay[d.day] = d.avgHrv
-            histRhrByDay[d.day] = d.restingHr.map(Double.init)
-            histRespByDay[d.day] = d.respRateBpm
-        }
-        Self.mergeNightlyIntoHistory(&histHrvByDay, nightlyHrvByDay)
-        Self.mergeNightlyIntoHistory(&histRhrByDay, nightlyRhrByDay)
-        Self.mergeNightlyIntoHistory(&histRespByDay, nightlyRespByDay)
+        // Keep imported and measured history separate until each scored day's baseline is selected.
+        // Imported nights can seed initial calibration, but must leave the fold once the measured
+        // nights are trusted. Combining the sources here would make that distinction unrecoverable.
+        var histHrvByDay = nightlyHrvByDay
+        var histRhrByDay = nightlyRhrByDay
+        var histRespByDay = nightlyRespByDay
         // AN-01: computed nights older than this pass's window feed the baseline too (they used to be
         // invisible to a strap-only user, whose baseline then held only the window). Lowest precedence:
         // imported values and this pass's fresh values win.
@@ -2256,12 +2261,14 @@ final class IntelligenceEngine: ObservableObject {
         // so this is byte-identical to the plain fold until the user taps Recalibrate, at which point the
         // whole Charge build-up (HRV + resting HR + resp + skin) re-anchors together.
         let recoveryEpoch = Baselines.recoveryBaselineEpoch()
-        let hrvDayKeys = histHrvByDay.keys.sorted()                         // chronological "yyyy-MM-dd"
-        let hrvSeq = hrvDayKeys.map { histHrvByDay[$0]! }                   // chronological [Double?]
-        let rhrDayKeys = histRhrByDay.keys.sorted()
-        let rhrSeq = rhrDayKeys.map { histRhrByDay[$0]! }
-        let respDayKeys = histRespByDay.keys.sorted()
-        let respSeq = respDayKeys.map { histRespByDay[$0]! }
+        let hrvEpoch = Baselines.hrvBaselineEpoch()
+        let hrvSeries = ChargeBaselines.Series(
+            imported: hist.map { ($0.day, $0.avgHrv) }, own: histHrvByDay.map { ($0.key, $0.value) })
+        let rhrSeries = ChargeBaselines.Series(
+            imported: hist.map { ($0.day, $0.restingHr.map(Double.init)) },
+            own: histRhrByDay.map { ($0.key, $0.value) })
+        let respSeries = ChargeBaselines.Series(
+            imported: hist.map { ($0.day, $0.respRateBpm) }, own: histRespByDay.map { ($0.key, $0.value) })
         // Skin-temp baseline is on-device-only (imported rows carry skinTempDevC, not the raw mean), so it
         // folds the nightly means: this pass's, then the ones earlier passes persisted (F2: a window-only fold
         // left the oldest days of every pass without a usable baseline and wiped their stored deviation).
@@ -2318,8 +2325,7 @@ final class IntelligenceEngine: ObservableObject {
         Self.mergeNightlyIntoHistory(
             &histSkinByDay,
             Dictionary(storedNightlySkin.map { ($0.day, Optional($0.value)) }, uniquingKeysWith: { a, _ in a }))
-        let skinDayKeys = histSkinByDay.keys.sorted()
-        let skinSeq = skinDayKeys.map { histSkinByDay[$0]! }
+        let skinSeries = ChargeBaselines.Series(imported: [], own: histSkinByDay.map { ($0.key, $0.value) })
         // Review round 3 (F): whether the skin fold holds any night from before this pass's window.
         let skinHistoryReachesBeforeWindow = histSkinByDay.contains { $0.key < oldestCivilDay.day && $0.value != nil }
         // Resp baseline gated on `usable`: RecoveryScorer includes the resp term whenever a
@@ -2328,24 +2334,20 @@ final class IntelligenceEngine: ObservableObject {
         // Skin-temp gated the same way for consistency: its only use-site re-checks `.usable`
         // (AnalyticsEngine's skinTempDevC guard) so this is belt-and-suspenders, but it stops a
         // future use-site from trusting a CALIBRATING baseline. (PR #97 review.)
-        // AN-01: one fold per metric keeps every intermediate state, and each day is scored against the
-        // state as of the night before it, so a past day's Charge no longer moves when later nights
-        // arrive and today's own night no longer damps its z-score.
-        // HRV honours noop.hrvBaselineEpoch; rhr/resp/skin honour noop.recoveryBaselineEpoch via their
-        // parallel day keys, so the manual Recalibrate restarts the whole Charge build-up together.
-        let hrvTimeline = Baselines.foldHistoryAsOf(hrvSeq, dayKeys: hrvDayKeys, cfg: hrvCfg)
-        let rhrTimeline = Baselines.foldHistoryAsOf(rhrSeq, dayKeys: rhrDayKeys, cfg: rhrCfg,
-                                                    baselineEpoch: recoveryEpoch)
-        let respTimeline = Baselines.foldHistoryAsOf(respSeq, dayKeys: respDayKeys, cfg: respCfg,
-                                                     baselineEpoch: recoveryEpoch)
-        let skinTimeline = Baselines.foldHistoryAsOf(skinSeq, dayKeys: skinDayKeys, cfg: skinCfg,
-                                                     baselineEpoch: recoveryEpoch)
+        // Upstream #2666, adapted to AN-01: use the preceding 21 calendar days for EACH scored day.
+        // Full-history repair and a one-day refresh therefore read identical windows. Current/future
+        // nights cannot influence a past score, and manual recalibration preserves pre-epoch history.
         func baselines(asOf day: String) -> AnalyticsEngine.ProfileBaselines {
-            let resp = respTimeline.asOf(day)
-            let skin = skinTimeline.asOf(day)
+            let owner = readOwnerByDay[day]?.owner ?? sourceContext?.deviceId ?? regActiveId
+            let effectiveHrvEpoch = ChargeBaselines.effectiveHRVEpoch(
+                asOf: day, manualEpoch: hrvEpoch, regimeEpoch: hrvRegimeEpochBySource[owner] ?? 0)
+            let hrv = hrvSeries.history(asOf: day, cfg: hrvCfg, baselineEpoch: effectiveHrvEpoch)
+            let rhr = rhrSeries.history(asOf: day, cfg: rhrCfg, baselineEpoch: recoveryEpoch)
+            let resp = respSeries.history(asOf: day, cfg: respCfg, baselineEpoch: recoveryEpoch).baseline
+            let skin = skinSeries.history(asOf: day, cfg: skinCfg, baselineEpoch: recoveryEpoch).baseline
             return AnalyticsEngine.ProfileBaselines(
-                hrv: hrvTimeline.asOf(day),
-                restingHR: rhrTimeline.asOf(day),
+                hrv: hrv.baseline,
+                restingHR: rhr.baseline,
                 resp: resp.usable ? resp : nil,
                 skinTemp: skin.usable ? skin : nil)
         }
@@ -3585,31 +3587,31 @@ final class IntelligenceEngine: ObservableObject {
         // stale copies. Scoped to sessions whose wake day lies inside the [oldestDay, newestDay] daily
         // reconcile window: exactly the days this pass re-scored/evicted, so a session row is never
         // deleted out from under a daily row the pass did not refresh. Edited rows are never dropped.
-        let storedSessions: [CachedSleepSession]
+        // Upstream #1249: raw devices can bank duplicates too. Keep each device in its own transaction
+        // and source namespace. An exact-source job remains confined to that source and its output id.
+        let archivedRawIds = Set(regDevices.filter { $0.status == .archived }.map(\.id))
+        let healDeviceIds = SleepSessionDedup.healDeviceIds(
+            computedId: computedId, registeredIds: ([deviceId] + regDevices.map(\.id)).filter { !archivedRawIds.contains($0) },
+            exactSourceId: sourceContext?.deviceId)
+        var healedSessionCount = 0
         do {
-            storedSessions = try await store.sleepSessions(
-                deviceId: computedId, from: windowStart, to: windowEnd, limit: 4000)
-        } catch {
-            NSLog("IntelligenceEngine: sleep reconciliation read failed: \(error)")
-            return false
-        }
-        let healable = storedSessions.filter {
-            $0.endTs >= oldestCivilDay.start && $0.endTs < newestCivilDay.nextStart
-        }
-        let healDropped = SleepSessionDedup.dedupe(healable, freshStarts: keptStarts).dropped
-        do {
-            guard !(writesStopOnCancel && Task.isCancelled) else { performanceChangedRows = persistedMutationCount; return false }
-            let auxResult = try await store.applySleepAuxiliaryMutations(
-                deviceId: computedId,
-                motionByStart: motionByStart,
-                sleepStateByStart: sleepStateByStart,
-                deletingSessionStarts: healDropped.map(\.startTs))
-            persistedMutationCount += auxResult.totalChanged
+            for healId in healDeviceIds {
+                guard !(writesStopOnCancel && Task.isCancelled) else { performanceChangedRows = persistedMutationCount; return false }
+                let isComputed = healId == computedId
+                let auxResult = try await store.applySleepAuxiliaryMutations(
+                    deviceId: healId,
+                    motionByStart: isComputed ? motionByStart : [:],
+                    sleepStateByStart: isComputed ? sleepStateByStart : [:],
+                    deduplicatingWakeWindow: oldestCivilDay.start..<newestCivilDay.nextStart,
+                    freshStarts: isComputed ? keptStarts : [])
+                persistedMutationCount += auxResult.totalChanged
+                healedSessionCount += auxResult.sessionsDeleted
+            }
         } catch {
             NSLog("IntelligenceEngine: sleep auxiliary reconciliation failed: \(error)")
             return false
         }
-        if !healDropped.isEmpty {
+        if healedSessionCount > 0 {
             // The auxiliary transaction can delete an overlapping stored session after the first check.
             // Verify again so a changed main-night survivor cannot retain either canonical or orphaned
             // pre-sleep rows, including on the bounded heal-rearm return below.
@@ -3630,7 +3632,7 @@ final class IntelligenceEngine: ObservableObject {
                 return false
             }
             persistedMutationCount += preSleepPostHealChanges
-            diagnosticSink?("Dedup(#899): removed \(healDropped.count) overlapping duplicate sleep "
+            diagnosticSink?("Dedup(#899): removed \(healedSessionCount) overlapping duplicate sleep "
                 + "session(s) re-banked under a shifted strap timebase; re-scoring the affected days.", nil)
             // Re-score against the cleaned store via the existing #899-A re-arm: the days scored THIS
             // pass consumed the read-side deduped view, but that view had no bank-recency witness (the

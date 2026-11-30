@@ -126,6 +126,12 @@ actor HistoricalPipelineRuntime {
         await drainGate.signal()
     }
 
+    /// Maintenance can enter the runtime directly. Offload admission must preserve its follow-up signal
+    /// too, rather than considering only calls that passed through the AppModel admission wrapper.
+    var isRunning: Bool {
+        get async { await drainGate.isRunning }
+    }
+
     private func drain() async -> HistoricalPipelineRuntimeResult {
         let token: PipelineEpochToken
         do {

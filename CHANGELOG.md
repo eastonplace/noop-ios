@@ -19,6 +19,21 @@ approximate; downloads are on the [Releases](https://github.com/NoopApp/noop/rel
 
 ## This app's releases
 
+## 2.1.0
+
+Draft integration of the ten upstream improvements requested on November 29. This version remains unmerged and unpublished.
+
+- **Local performance reports.** MetricKit appends compact CPU, memory, disk, hang and exit summaries to the existing redacted strap log. Missing values remain absent. iOS 27 uses report streams; older systems keep the subscriber API. No new telemetry service is added.
+- **Quicker HRV processing.** Five-minute windows consume sorted intervals in one pass while preserving the current filtering, window boundaries and result order.
+- **Smoother charts.** Drag selection uses binary search over full-resolution readings. Repeated dates and midpoint ties retain their previous selection, and charts reuse identical gradients within each render.
+- **Less routine background scoring.** Receipt-bearing background offloads observe a 30-minute interval. Durable work remains pending. Foreground use, explicit background grants, source changes, timestamp repairs and already-running passes retain their immediate paths.
+- **Updated deep-sleep estimates.** The deep prior changes from 0.18 to 0.15 in the existing V2 sleep model. Accuracy still needs device validation for this fork.
+- **Recent Charge baselines.** Each day's score uses its preceding 21 calendar days. Its own day and future readings stay out of the baseline. Imported calibration stops contributing after 14 qualifying own nights. WHOOP 5 uses its first valid labelled HRV train as a source-specific cutoff, alongside the existing manual reset rules.
+- **WHOOP 4 direct HR broadcast.** The saved strap broadcast setting uses the WHOOP 4 command and reapplies when the connection is ready. WHOOP 5/MG keeps its existing family-specific path.
+- **Apple Health routes.** Newly saved GPS segments attach to their matching exported workout when route permission allows it. Source, lineage and cursor-epoch checks protect ownership. Existing routes without this ownership record remain available in maps and manual GPX/FIT export. Repeated export, retry and source cleanup use the existing HealthKit publication system.
+- **Sleep cleanup across devices.** Duplicate cleanup covers each active registered device independently, preserves hand-edited nights and quarantined rows, and keeps the current atomic write protections.
+- **Separate Lock Screen choices.** Independent settings control this fork's live heart-rate, workout and Lift banners. Their existing defaults and workout behavior remain intact.
+
 ## 2.0.4
 
 WHOOP 4 background history and battery refresh corrections, stacked after the 2.0.3 Sleep PR82. Physical overnight qualification remains pending. No phone deployment or release publication is part of this PR.

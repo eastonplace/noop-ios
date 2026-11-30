@@ -164,6 +164,9 @@ public final class ReceiptLiftCoordinator: ObservableObject {
     /// screen: a running session's Live Activity is redrawn at once, so it never lags a unit change made elsewhere.
     public func setWeightUnit(_ unit: LiftWeightUnit) { store.setWeightUnit(unit) }
 
+    /// Applies the banner preference immediately without changing the active lifting session.
+    public func refreshLiveActivity() { store.syncLiveActivity() }
+
     public func applyReviewedRoutineChange(
         validate: @MainActor () throws -> Void = {},
         transform: @MainActor (Data) throws -> Data?

@@ -4,6 +4,21 @@ import WhoopStore
 @testable import NOOP
 
 final class HealthKitWritebackPlannerTests: XCTestCase {
+    func testWorkoutPlannerPreservesWinningSourceForRouteOwnership() async throws {
+        let store = try await WhoopStore.inMemory()
+        let row = WorkoutRow(startTs: 1_735_689_600, endTs: 1_735_689_800, sport: "Running", source: "manual",
+            durationS: 200, energyKcal: nil, avgHr: nil, maxHr: nil, strain: nil, distanceM: 100,
+            zonesJSON: nil, notes: nil)
+        _ = try await store.upsertWorkouts([row], deviceId: "computed-noop")
+        _ = try await store.upsertWorkouts([row], deviceId: "strap-a")
+        _ = try await store.upsertWorkouts([row], deviceId: "strap-b")
+        let winners = try await HealthKitWritebackPlanner.sourcedWorkouts(store: store,
+            importedIds: ["strap-b", "strap-a"], computedIds: ["computed-noop"],
+            from: row.startTs, to: row.endTs, excludingSource: "apple-health")
+        XCTAssertEqual(winners.map(\.sourceDeviceId), ["strap-b"])
+        XCTAssertEqual(winners.map(\.row), [row])
+    }
+
     func testActiveDeviceHeartRateWinsAndActiveOnlyDataIsWritten() async throws {
         let store = try await WhoopStore.inMemory()
         try await store.upsertDevice(id: "whoop-new-uuid", mac: nil, name: nil)

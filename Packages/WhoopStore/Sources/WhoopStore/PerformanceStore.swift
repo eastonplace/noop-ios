@@ -103,7 +103,8 @@ extension WhoopStore {
         deviceId: String,
         motionByStart: [Int: [Double]],
         sleepStateByStart: [Int: [Int]],
-        deletingSessionStarts: [Int]
+        deduplicatingWakeWindow: Range<Int>,
+        freshStarts: Set<Int> = []
     ) async throws -> SleepAuxiliaryMutationResult {
         try syncWrite { db in
             var motionUpdated = 0, sleepStateUpdated = 0, sessionsDeleted = 0
@@ -123,9 +124,22 @@ extension WhoopStore {
                     """, arguments: [json, deviceId, start, json])
                 sleepStateUpdated += db.changesCount
             }
-            for start in Set(deletingSessionStarts) {
-                try db.execute(sql: "DELETE FROM sleepSession WHERE deviceId = ? AND startTs = ?",
-                               arguments: [deviceId, start])
+            // Read, rank and delete under the same write transaction. A sleep edit between an external
+            // read and this write must not turn an edited row into an obsolete deletion candidate.
+            // Only timing/edit fields participate in ranking; do not load large hypnogram JSON blobs.
+            let sessions = try Row.fetchAll(db, sql: """
+                SELECT startTs, endTs, userEdited, startTsAdjusted FROM sleepSession
+                WHERE deviceId = ? AND endTs >= ? AND endTs < ?
+                ORDER BY startTs LIMIT 4000
+                """, arguments: [deviceId, deduplicatingWakeWindow.lowerBound, deduplicatingWakeWindow.upperBound])
+                .map {
+                    CachedSleepSession(startTs: $0["startTs"], endTs: $0["endTs"], efficiency: nil,
+                                       restingHr: nil, avgHrv: nil, stagesJSON: nil,
+                                       userEdited: $0["userEdited"], startTsAdjusted: $0["startTsAdjusted"])
+                }
+            for stale in SleepSessionDedup.dedupe(sessions, freshStarts: freshStarts).dropped {
+                try db.execute(sql: "DELETE FROM sleepSession WHERE deviceId = ? AND startTs = ? AND userEdited = 0",
+                               arguments: [deviceId, stale.startTs])
                 sessionsDeleted += db.changesCount
             }
             return SleepAuxiliaryMutationResult(motionUpdated: motionUpdated,

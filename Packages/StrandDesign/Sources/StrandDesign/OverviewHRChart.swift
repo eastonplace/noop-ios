@@ -259,9 +259,7 @@ public struct OverviewHRChart: View {
         guard !points.isEmpty else { return nil }
         let relX = x - plot.minX
         guard let date: Date = proxy.value(atX: relX) else { return nil }
-        return points.min(by: {
-            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
-        })
+        return nearestTrendPoint(to: date, in: points)
     }
 
     // MARK: Mark layers
@@ -271,6 +269,11 @@ public struct OverviewHRChart: View {
     // and gets clipped by the card's fixed height on 13, so we position labels ourselves.
 
     @ChartContentBuilder private var marks: some ChartContent {
+        // Styles belong to the chart, so a dense series reuses them across all vertices.
+        let areaFill = LinearGradient(
+            colors: [StrandPalette.sample(stops: gradient.toStops(), at: unit(averageValue)).opacity(0.14), .clear],
+            startPoint: .top, endPoint: .bottom)
+        let lineStroke = valueGradient
         // Sleep band — shaded region behind the curve (drawn first so the HR line/area sit on top).
         if let sleep, sleep.end > xDomain.lowerBound {
             RectangleMark(
@@ -283,21 +286,13 @@ public struct OverviewHRChart: View {
         ForEach(displayPoints) { p in
             AreaMark(x: .value("Time", p.date), y: .value("BPM", p.value))
                 .interpolationMethod(.catmullRom)
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [
-                            StrandPalette.sample(stops: gradient.toStops(), at: unit(averageValue)).opacity(0.14),
-                            Color.clear
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                )
+                .foregroundStyle(areaFill)
         }
         ForEach(displayPoints) { p in
             LineMark(x: .value("Time", p.date), y: .value("BPM", p.value))
                 .interpolationMethod(.catmullRom)
                 .lineStyle(StrokeStyle(lineWidth: NoopMetrics.chartLineWidth, lineCap: .round, lineJoin: .round))
-                .foregroundStyle(valueGradient)
+                .foregroundStyle(lineStroke)
         }
 
         // Wake divider — the sleep→day boundary. Always shown with a sleep band so the band reads

@@ -21,6 +21,9 @@ public enum WhoopCommand: UInt8, CaseIterable, Sendable {
     case reportVersionInfo     = 7
     case setClock              = 10
     case getClock              = 11
+    /// WHOOP 4's reversible standard Bluetooth HR broadcast control (schema opcode 14).
+    /// Payload 1 enables broadcasting; payload 0 disables it. The response does not confirm radio state.
+    case toggleGenericHRProfile = 14
     case sendHistoricalData    = 22
     case historicalDataResult  = 23
     case getBatteryLevel       = 26
@@ -115,6 +118,7 @@ public enum WhoopCommand: UInt8, CaseIterable, Sendable {
         case .reportVersionInfo:     return "Report Version Info"
         case .setClock:              return "Set Clock"
         case .getClock:              return "Get Clock"
+        case .toggleGenericHRProfile:return "Toggle Generic HR Profile"
         case .sendHistoricalData:    return "Send Historical Data"
         case .historicalDataResult:  return "Historical Data Result"
         case .getBatteryLevel:       return "Get Battery Level"

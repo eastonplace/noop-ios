@@ -191,10 +191,7 @@ public struct TrendChart: View {
         // Map the cursor x (relative to the plot area) back to a Date.
         let relX = x - plot.minX
         guard let date: Date = proxy.value(atX: relX) else { return nil }
-        // Find the TrendPoint whose date is closest.
-        return points.min(by: {
-            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
-        })
+        return nearestTrendPoint(to: date, in: points)
     }
 
     // Map data values onto the unit interval for gradient stops.
@@ -220,7 +217,13 @@ public struct TrendChart: View {
     }
 
     private var chart: some View {
-        Chart {
+        // Each vertex shares the same chart styles; resolve them once per render.
+        let stops = gradient.toStops()
+        let areaFill = LinearGradient(
+            colors: [StrandPalette.sample(stops: stops, at: unit(averageValue)).opacity(0.14), .clear],
+            startPoint: .top, endPoint: .bottom)
+        let lineStroke = valueGradient
+        return Chart {
             if showsArea {
                 ForEach(displayPoints) { p in
                     AreaMark(
@@ -228,15 +231,7 @@ public struct TrendChart: View {
                         y: .value("Value", p.value)
                     )
                     .interpolationMethod(.catmullRom)
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [
-                                StrandPalette.sample(stops: gradient.toStops(), at: unit(averageValue)).opacity(0.14),
-                                Color.clear
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    )
+                    .foregroundStyle(areaFill)
                 }
             }
             ForEach(displayPoints) { p in
@@ -247,7 +242,7 @@ public struct TrendChart: View {
                 .interpolationMethod(.catmullRom)
                 .lineStyle(StrokeStyle(lineWidth: NoopMetrics.chartLineWidth,
                                        lineCap: .round, lineJoin: .round))
-                .foregroundStyle(valueGradient)
+                .foregroundStyle(lineStroke)
             }
             // 18pt dots are invisible on dense series (e.g. a 365-day year) but still cost the
             // GPU a mark each — hide them past a threshold; the line carries the data there. The gate
@@ -259,7 +254,7 @@ public struct TrendChart: View {
                         y: .value("Value", p.value)
                     )
                     .symbolSize(12)
-                    .foregroundStyle(StrandPalette.sample(stops: gradient.toStops(), at: unit(p.value)))
+                    .foregroundStyle(StrandPalette.sample(stops: stops, at: unit(p.value)))
                 }
             }
         }

@@ -15,6 +15,14 @@ import WhoopProtocol
 /// directly and the Kotlin twin (`com.noop.analytics.SleepSessionDedup`) mirrors it byte-for-byte.
 public enum SleepSessionDedup {
 
+    /// Sweep each source separately. Exact-source maintenance must never mutate another device's
+    /// sessions; ordinary analysis also includes every registered source that can bank its own sleep.
+    public static func healDeviceIds(computedId: String, registeredIds: [String],
+                                     exactSourceId: String? = nil) -> [String] {
+        let rawIds = exactSourceId.map { [$0] } ?? registeredIds
+        return Set(([computedId] + rawIds).filter { !$0.isEmpty }).sorted()
+    }
+
     /// Cached sessions eventually feed Double/JSON-based analytics. Keep malformed wall clocks out
     /// of the shared dedupe boundary before they can be ranked or forwarded downstream.
     private static let exactDoubleUnixTimestampLimit = 9_007_199_254_740_991

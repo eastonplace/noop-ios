@@ -8,6 +8,8 @@ import UIKit
 enum RescoreBackgroundPolicy {
     enum Trigger: Equatable, Sendable {
         case durablePipeline
+        /// A completed receipt-bearing strap offload. Other durable signals remain immediate.
+        case offload
         case cadenceBackstop
     }
 
@@ -16,12 +18,15 @@ enum RescoreBackgroundPolicy {
         /// Start the paced pass now and keep a discretionary processing request armed in case iOS ends the
         /// current Bluetooth wake before the durable pipeline drains.
         case runWithBackgroundFallback
+        /// Leave committed receipts pending and arm the existing processing request.
+        case deferToBackgroundTask
         case skip
     }
 
     static let backgroundWorkQuantumSeconds: Double = 10
     static let backgroundRestPerWorkSecond: Double = 1
     static let maxBackgroundRestSeconds: Double = 30
+    static let backgroundSpacingSeconds: Double = 30 * 60
 
     static func restSeconds(afterWorkSeconds workSeconds: Double, isBackground: Bool) -> Double {
         guard isBackground,
@@ -70,12 +75,20 @@ enum RescoreBackgroundPolicy {
     static func decide(
         isBackground: Bool,
         trigger: Trigger,
-        hasBackgroundGrant: Bool
+        hasBackgroundGrant: Bool,
+        secondsSinceLastAttempt: Double? = nil,
+        passInProgress: Bool = false
     ) -> Decision {
         guard isBackground else { return .run }
         if hasBackgroundGrant { return .run }
         switch trigger {
         case .durablePipeline:
+            return .runWithBackgroundFallback
+        case .offload:
+            if !passInProgress, let since = secondsSinceLastAttempt,
+               since.isFinite, since >= 0, since < backgroundSpacingSeconds {
+                return .deferToBackgroundTask
+            }
             return .runWithBackgroundFallback
         case .cadenceBackstop:
             return .skip

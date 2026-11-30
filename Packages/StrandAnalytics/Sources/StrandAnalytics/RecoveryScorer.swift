@@ -239,7 +239,7 @@ public enum RecoveryScorer {
                                 hrvBaselineUsable: Bool = true) -> Double? {
         // Cold-start gate: HRV is the dominant driver; if its baseline isn't
         // usable, refuse to score (more honest than a fabricated value).
-        if !hrvBaselineUsable { return nil }
+        guard hrvBaselineUsable, hrvBaseline != nil else { return nil }
 
         var terms: [(z: Double, w: Double)] = []
 

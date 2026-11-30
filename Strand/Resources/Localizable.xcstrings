@@ -1,6 +1,360 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Live notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live notifications"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Live-Mitteilungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Notificaciones en vivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Notifications en direct"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Notifiche in diretta"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Notificações em tempo real"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Уведомления в реальном времени"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "实时通知"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "即時通知"
+          }
+        }
+      }
+    },
+    "Lift session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lift session"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Krafttraining"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sesión de fuerza"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Séance de musculation"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sessione di pesi"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sessão de musculação"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Силовая тренировка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "力量训练"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "重量訓練"
+          }
+        }
+      }
+    },
+    "Choose what appears on the Lock Screen and in the Dynamic Island. Recording and session alerts continue when a banner is hidden.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose what appears on the Lock Screen and in the Dynamic Island. Recording and session alerts continue when a banner is hidden."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Wähle, was auf dem Sperrbildschirm und in der Dynamic Island erscheint. Aufzeichnung und Trainingshinweise laufen weiter, wenn ein Banner ausgeblendet ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Elige qué aparece en la pantalla bloqueada y en la Dynamic Island. La grabación y los avisos de la sesión continúan cuando se oculta un banner."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Choisissez ce qui apparaît sur l’écran verrouillé et dans la Dynamic Island. L’enregistrement et les alertes de séance continuent quand une bannière est masquée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Scegli cosa mostrare sulla schermata di blocco e nella Dynamic Island. La registrazione e gli avvisi della sessione continuano quando un banner è nascosto."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Escolha o que aparece no ecrã bloqueado e na Dynamic Island. A gravação e os alertas da sessão continuam quando um aviso está oculto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Выберите, что показывать на экране блокировки и в Dynamic Island. Запись и оповещения тренировки продолжаются, когда баннер скрыт."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "选择锁定屏幕和灵动岛显示的内容。隐藏横幅后，记录和训练提醒仍会继续。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "選擇鎖定畫面和動態島顯示的內容。隱藏橫幅後，記錄和訓練提醒仍會繼續。"
+          }
+        }
+      }
+    },
+    "Broadcast heart rate from the strap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broadcast heart rate from the strap"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Herzfrequenz direkt vom Band senden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Transmitir la frecuencia cardíaca desde la pulsera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Diffuser la fréquence cardiaque depuis le bracelet"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Trasmetti la frequenza cardiaca dal bracciale"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Transmitir frequência cardíaca da pulseira"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Транслировать пульс с браслета"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "从手环广播心率"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "從手環廣播心率"
+          }
+        }
+      }
+    },
+    "Heart rate sharing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heart rate sharing"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Herzfrequenz teilen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Compartir frecuencia cardíaca"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Partage de fréquence cardiaque"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Condivisione della frequenza cardiaca"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Partilha de frequência cardíaca"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Передача пульса"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "心率共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "心率共享"
+          }
+        }
+      }
+    },
+    "WHOOP 4 and WHOOP 5/MG can send heart rate directly to compatible Bluetooth equipment. Your saved choice applies on reconnect. Broadcasting uses more strap battery.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WHOOP 4 and WHOOP 5/MG can send heart rate directly to compatible Bluetooth equipment. Your saved choice applies on reconnect. Broadcasting uses more strap battery."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WHOOP 4 und WHOOP 5/MG können die Herzfrequenz direkt an kompatible Bluetooth-Geräte senden. Deine gespeicherte Auswahl gilt beim erneuten Verbinden. Die Übertragung verbraucht mehr Bandakku."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WHOOP 4 y WHOOP 5/MG pueden enviar la frecuencia cardíaca directamente a equipos Bluetooth compatibles. Tu elección guardada se aplica al reconectar. La transmisión consume más batería de la pulsera."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WHOOP 4 et WHOOP 5/MG peuvent envoyer la fréquence cardiaque directement aux appareils Bluetooth compatibles. Votre choix enregistré s’applique à la reconnexion. La diffusion consomme plus de batterie du bracelet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WHOOP 4 e WHOOP 5/MG possono inviare la frequenza cardiaca direttamente ai dispositivi Bluetooth compatibili. La scelta salvata si applica alla riconnessione. La trasmissione consuma più batteria del bracciale."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WHOOP 4 e WHOOP 5/MG podem enviar a frequência cardíaca diretamente para equipamento Bluetooth compatível. A escolha guardada aplica-se ao voltar a ligar. A transmissão gasta mais bateria da pulseira."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WHOOP 4 и WHOOP 5/MG могут передавать пульс напрямую совместимым устройствам Bluetooth. Сохранённый выбор применяется при повторном подключении. Трансляция расходует больше заряда браслета."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WHOOP 4 和 WHOOP 5/MG 可直接向兼容的蓝牙设备发送心率。重新连接时会应用已保存的选择。广播会增加手环耗电量。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "WHOOP 4 和 WHOOP 5/MG 可直接向相容的藍牙裝置傳送心率。重新連線時會套用已儲存的選擇。廣播會增加手環耗電量。"
+          }
+        }
+      }
+    },
     "No comparison": {
       "extractionState": "manual",
       "localizations": {

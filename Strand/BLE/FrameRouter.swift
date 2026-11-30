@@ -158,7 +158,11 @@ public final class FrameRouter {
                 state.append(log: "reboot: strap response result=\(rhex) — raw response; physical reboot confirmation is separate")
             }
             if family == .whoop4, let cmd = parsed.cmdName {
-                if cmd.hasPrefix("GET_ADVERTISING_NAME_HARVARD") {
+                if cmd.hasPrefix("TOGGLE_GENERIC_HR_PROFILE") {
+                    let result = Self.commandResultByte(in: frame)
+                    let raw = result.map { String(format: "0x%02x", $0) } ?? "none"
+                    state.append(log: "Broadcast HR: WHOOP 4 command response result=\(raw); radio state is not confirmed")
+                } else if cmd.hasPrefix("GET_ADVERTISING_NAME_HARVARD") {
                     if let name = Self.advertisingName(in: frame), !name.isEmpty {
                         state.advertisingName = name
                     }

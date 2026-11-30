@@ -32,6 +32,8 @@ struct CoupledView: View {
     /// The Charge breakdown sheet, the hero ring's tap target. Its body builds LAZILY on presentation
     /// (the #819 pattern), reading drivers derived from the same displayed row the ring shows.
     @State private var showChargeBreakdown = false
+    @State private var storedChargeBreakdown: IntelligenceEngine.StoredChargeBreakdown?
+    @State private var chargeBreakdownLoadedKey: String?
 
     /// The day the coupled read describes, today's resolved row (the same `resolveToday` #304/#144 boundary
     /// Today anchors on), never a second store read.
@@ -49,15 +51,14 @@ struct CoupledView: View {
     /// Recovery cold-start: nights banked so far while the HRV baseline still seeds, nil once recovery
     /// exists. The SAME pure helper Today's ring reads, so the two screens can't disagree.
     private var calibrationNights: Int? {
-        RecoveryScorer.calibrationNights(nightlyHrv: repo.days.map(\.avgHrv),
-                                         dayKeys: repo.days.map(\.day),
-                                         hasRecovery: day?.recovery != nil)
+        repo.chargeCalibrationNights(asOf: todayKey, hasRecovery: day?.recovery != nil)
     }
 
     /// The last strictly-prior scored recovery day, so a just-rolled-over morning carries yesterday's read
     /// rather than blanking, exactly the anchor Today uses for readiness (#543).
     private var carriedRecoveryDay: DailyMetric? {
-        repo.days.last(where: { $0.recovery != nil && $0.day < todayKey })
+        guard calibrationNights == nil else { return nil }
+        return repo.days.last(where: { $0.recovery != nil && $0.day < todayKey })
     }
 
     /// The recovery value the ring shows: today's if scored, else the carried prior day's (never fabricated).
@@ -488,24 +489,22 @@ struct CoupledView: View {
         return carriedRecoveryDay
     }
 
-    /// The ordered Charge drivers for the displayed ring, the exact TodayView derivation (pure engine
-    /// scoring against the folded personal baselines). Empty for a calibrating / cold-start night, which
-    /// gates the sheet through to the countdown instead.
+    private var matchedChargeBreakdown: IntelligenceEngine.StoredChargeBreakdown? {
+        guard chargeBreakdownLoadedKey == chargeBreakdownLoadKey,
+              let row = breakdownRow, let score = row.recovery,
+              let stored = storedChargeBreakdown, stored.day == row.day,
+              abs(stored.score - score) < 0.001 else { return nil }
+        return stored
+    }
+
+    private var chargeBreakdownLoadKey: String {
+        "\(breakdownRow?.day ?? "")|\(breakdownRow?.recovery.map { String($0) } ?? "")|\(repo.todayHealthMetricSources[breakdownRow?.day ?? ""]?.recovery ?? "")|\(repo.refreshSeq)"
+    }
+
+    /// Use the same persisted explanation Today reads. Re-folding history here could describe a
+    /// different baseline, including nights after the displayed score's own day.
     private var chargeDrivers: [ChargeDriver] {
-        guard let row = breakdownRow, let hrv = row.avgHrv, let rhr = row.restingHr else { return [] }
-        let hrvBase = Baselines.foldHistory(repo.days.map(\.avgHrv), cfg: Baselines.hrvCfg)
-        guard hrvBase.usable else { return [] }
-        let rhrBase = Baselines.foldHistory(repo.days.map { $0.restingHr.map(Double.init) },
-                                            cfg: Baselines.restingHRCfg)
-        let respBase = Baselines.foldHistory(repo.days.map(\.respRateBpm), cfg: Baselines.respCfg)
-        // Sleep-quality term = the same sleep performance the sleep row shows, ÷100 (AnalyticsEngine's form).
-        let sleepPerf = sleepPerformance.map { $0 / 100.0 }
-        return RecoveryScorer.chargeDrivers(
-            hrv: hrv, rhr: Double(rhr), resp: row.respRateBpm,
-            hrvBaseline: hrvBase,
-            rhrBaseline: rhrBase.usable ? rhrBase : nil,
-            respBaseline: respBase.usable ? respBase : nil,
-            sleepPerf: sleepPerf, skinTempDev: row.skinTempDevC)
+        matchedChargeBreakdown?.drivers ?? []
     }
 
     @ViewBuilder
@@ -531,12 +530,10 @@ struct CoupledView: View {
                             }
                         }
                     } else {
-                        let hrvBase = Baselines.foldHistory(repo.days.map(\.avgHrv), cfg: Baselines.hrvCfg)
                         NoopCard(padding: 18, tint: StrandPalette.recoveryData) {
                             ChargeBreakdownSection(
                                 drivers: drivers,
-                                confidence: ScoreConfidence.charge(recovery: breakdownRow?.recovery,
-                                                                   hrvBaseline: hrvBase),
+                                confidence: matchedChargeBreakdown?.confidence ?? .calibrating,
                                 skinTempRel: RecoveryScorer.skinTempRelative(deviationC: breakdownRow?.skinTempDevC))
                         }
                     }
@@ -574,6 +571,18 @@ struct CoupledView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(StrandPalette.surfaceBase.ignoresSafeArea())
+            .task(id: chargeBreakdownLoadKey) {
+                let key = chargeBreakdownLoadKey
+                guard let row = breakdownRow, let score = row.recovery else {
+                    storedChargeBreakdown = nil
+                    chargeBreakdownLoadedKey = key
+                    return
+                }
+                let loaded = await repo.chargeBreakdown(day: row.day, matching: score)
+                guard !Task.isCancelled, key == chargeBreakdownLoadKey else { return }
+                storedChargeBreakdown = loaded
+                chargeBreakdownLoadedKey = key
+            }
             .navigationTitle("What shaped your Recovery")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

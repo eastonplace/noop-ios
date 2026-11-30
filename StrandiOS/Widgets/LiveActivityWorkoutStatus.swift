@@ -17,3 +17,15 @@ enum WorkoutLiveActivityVisibility {
         enabled && (connected || workoutIsActive)
     }
 }
+
+/// Picks the visible card without changing the underlying recording session.
+enum LiveActivityBannerPolicy {
+    enum Mode: Equatable { case hidden, heartRate, workout }
+
+    static func mode(connected: Bool, workoutIsActive: Bool,
+                     heartRateEnabled: Bool, workoutEnabled: Bool) -> Mode {
+        if workoutIsActive && workoutEnabled { return .workout }
+        if connected && heartRateEnabled { return .heartRate }
+        return .hidden
+    }
+}

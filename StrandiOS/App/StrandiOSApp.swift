@@ -63,6 +63,9 @@ struct StrandiOSApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppearanceMode.storageKey) private var appearanceRaw = AppearanceMode.system.rawValue
     @AppStorage(ChartStyle.storageKey) private var chartStyleRaw = ChartStyle.titanium.rawValue
+    @AppStorage(UnitPrefs.liveActivityKey) private var liveHeartRateBannerEnabled = true
+    @AppStorage(UnitPrefs.workoutLiveActivityKey) private var workoutBannerEnabled = true
+    @AppStorage(LiftLiveActivityPreference.defaultsKey) private var liftBannerEnabled = true
 
     @MainActor
     init() {
@@ -79,6 +82,7 @@ struct StrandiOSApp: App {
         _ = HealthKitScoringCoordinator.shared
 
         let model = AppModel()
+        MetricKitLog.shared.attach(to: model.live)
         _ = HistoricalSyncBackgroundTaskRegistrar.install(
             snapshot: { [weak model] in
                 model?.ble.historicalSyncBackgroundSnapshot()
@@ -612,6 +616,9 @@ struct StrandiOSApp: App {
                 .environment(\.stressNudgeCenter, model.stressNudgeCenter)
                 .preferredColorScheme(AppearanceMode.resolve(appearanceRaw).colorScheme)
                 .chartStyle(chartStyleRaw)
+                .onChange(of: liveHeartRateBannerEnabled) { _, _ in driveLiveActivity(.lifecycle) }
+                .onChange(of: workoutBannerEnabled) { _, _ in driveLiveActivity(.lifecycle) }
+                .onChange(of: liftBannerEnabled) { _, _ in receiptLift.coordinator?.refreshLiveActivity() }
                 .onReceive(model.live.$heartRate) { _ in
                     if model.activeWorkout == nil { driveLiveActivity(.passiveHR) }
                 }

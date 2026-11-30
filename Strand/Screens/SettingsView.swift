@@ -11,6 +11,7 @@ import StrandDesign
 import StrandAnalytics
 import WhoopStore
 import WhoopProtocol
+import ReceiptLiftFeature
 
 /// Settings — profile (powers zones / calories / recovery), strap connection, and about.
 /// Grouped cards on surface.raised with a two-column form feel.
@@ -87,6 +88,8 @@ struct SettingsDetailHost: View {
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.whoop.rawValue
     // Live-HR Live Activity (Lock Screen + Dynamic Island), iOS only (#336). Default on.
     @AppStorage(UnitPrefs.liveActivityKey) private var liveActivityEnabled = true
+    @AppStorage(UnitPrefs.workoutLiveActivityKey) private var workoutLiveActivityEnabled = true
+    @AppStorage(LiftLiveActivityPreference.defaultsKey) private var liftLiveActivityEnabled = true
     // Alternate app icon (iOS only) — false = Titanium (primary AppIcon), true = Blue Titanium
     // ("AppIcon-Navy"). Display-only preference; the live switch goes through setAlternateIconName.
     @AppStorage("appIcon.alt") private var useNavyIcon = false
@@ -563,9 +566,16 @@ struct SettingsDetailHost: View {
 
             #if os(iOS)
             Section {
-                Toggle("Live heart rate in Dynamic Island", isOn: $liveActivityEnabled)
+                Toggle("Live heart rate", isOn: $liveActivityEnabled)
+                    .accessibilityIdentifier("settings.liveNotifications.heartRate")
+                Toggle("Workout", isOn: $workoutLiveActivityEnabled)
+                    .accessibilityIdentifier("settings.liveNotifications.workout")
+                Toggle("Lift session", isOn: $liftLiveActivityEnabled)
+                    .accessibilityIdentifier("settings.liveNotifications.lift")
+            } header: {
+                Text("Live notifications")
             } footer: {
-                Text("Shows live heart rate on the Lock Screen and in the Dynamic Island while the strap is connected.")
+                Text("Choose what appears on the Lock Screen and in the Dynamic Island. Recording and session alerts continue when a banner is hidden.")
             }
             #endif
         }
@@ -618,8 +628,6 @@ struct SettingsDetailHost: View {
                     Text(deepDataButtonReason).font(.subheadline).foregroundStyle(.secondary)
                     LabeledContent("Accepted flags", value: "\(live.r22FlagsAccepted) of \(deepDataFlagCount)")
                 }
-                Toggle("Broadcast heart rate", isOn: $broadcastHrEnabled)
-                    .onChangeCompat(of: broadcastHrEnabled) { enabled in model.ble.setBroadcastHr(enabled) }
                 Toggle("Record puffin frames", isOn: $puffinCapture)
                 if live.puffinCaptureCount > 0 {
                     LabeledContent("Captured frames", value: "\(live.puffinCaptureCount)")
@@ -631,6 +639,15 @@ struct SettingsDetailHost: View {
             } footer: {
                 Text("These protocol tools are experimental. Deep-data changes persist after permission is off. Broadcast can be turned off separately. Capture records frames the strap already sent.")
             }
+        }
+
+        Section {
+            Toggle("Broadcast heart rate from the strap", isOn: $broadcastHrEnabled)
+                .onChangeCompat(of: broadcastHrEnabled) { enabled in model.ble.setBroadcastHr(enabled) }
+        } header: {
+            Text("Heart rate sharing")
+        } footer: {
+            Text("WHOOP 4 and WHOOP 5/MG can send heart rate directly to compatible Bluetooth equipment. Your saved choice applies on reconnect. Broadcasting uses more strap battery.")
         }
 
         Section {
@@ -1369,13 +1386,19 @@ struct SettingsDetailHost: View {
                 Divider().overlay(StrandPalette.hairline)
                 // MARK: Live Activity — show live HR on the Lock Screen + Dynamic Island (#336).
                 Toggle(isOn: $liveActivityEnabled) {
-                    Text("Live heart rate in Dynamic Island")
+                    Text("Live heart rate")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textPrimary)
                 }
                 .toggleStyle(.switch)
                 .tint(StrandPalette.ink)
-                Text("Shows your live heart rate on the Lock Screen and in the Dynamic Island while the strap is connected. Turn it off to keep your live HR out of the Dynamic Island. (Any one already showing clears within a moment.)")
+                Toggle("Workout", isOn: $workoutLiveActivityEnabled)
+                    .toggleStyle(.switch)
+                    .tint(StrandPalette.ink)
+                Toggle("Lift session", isOn: $liftLiveActivityEnabled)
+                    .toggleStyle(.switch)
+                    .tint(StrandPalette.ink)
+                Text("Choose what appears on the Lock Screen and in the Dynamic Island. Recording and session alerts continue when a banner is hidden.")
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1728,14 +1751,14 @@ struct SettingsDetailHost: View {
 
                 // MARK: Broadcast HR — make the strap a standard BLE HR sensor (Garmin/Zwift/gym).
                 Toggle(isOn: $broadcastHrEnabled) {
-                    Text("Broadcast heart rate (Garmin/ANT)")
+                    Text("Broadcast heart rate from the strap")
                         .font(StrandFont.subhead)
                         .foregroundStyle(StrandPalette.textPrimary)
                 }
                 .toggleStyle(.switch)
                 .tint(StrandPalette.ink)
                 .onChangeCompat(of: broadcastHrEnabled) { on in model.ble.setBroadcastHr(on) }
-                Text("Makes your WHOOP 5.0/MG advertise its heart rate as a standard Bluetooth HR sensor, so a Garmin (Edge/watch), Zwift or gym equipment can use it during a workout. Applied on the next connection (and immediately if connected); writes the strap's whoop_live_hr_in_adv_ind_pkt flag. Reversible. iPhone-side only. A Mac can't write to a 5/MG.")
+                Text("WHOOP 4 and WHOOP 5/MG can send heart rate directly to compatible Bluetooth equipment. Your saved choice applies on reconnect. Broadcasting uses more strap battery.")
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)

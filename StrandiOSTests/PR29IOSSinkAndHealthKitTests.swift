@@ -105,6 +105,7 @@ final class PR29IOSSinkAndHealthKitTests: XCTestCase {
             try XCTUnwrap(HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)).identifier,
             try XCTUnwrap(HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning)).identifier,
             try XCTUnwrap(HKQuantityType.quantityType(forIdentifier: .distanceCycling)).identifier,
+            HKSeriesType.workoutRoute().identifier,
         ]))
         XCTAssertEqual(
             HealthKitSourceDeletionChunkPlanner.deletionComponentCount(for: .workouts),
@@ -126,6 +127,7 @@ final class PR29IOSSinkAndHealthKitTests: XCTestCase {
                 HealthKitWorkoutReplayComponent.workout,
                 .activeEnergy,
                 distance,
+                .route,
             ] {
                 let identity = plan.externalUUID(
                     component: component,
@@ -164,10 +166,12 @@ final class PR29IOSSinkAndHealthKitTests: XCTestCase {
             component: .distanceCycling,
             startTimestamp: startTimestamp
         )
+        let routeIdentity = plan.externalUUID(component: .route, startTimestamp: startTimestamp)
         XCTAssertEqual(persisted[workoutIdentity], 1)
         XCTAssertEqual(persisted[energyIdentity], 1)
         XCTAssertNil(persisted[walkingIdentity])
         XCTAssertEqual(persisted[cyclingIdentity], 1)
+        XCTAssertEqual(persisted[routeIdentity], 1)
         XCTAssertEqual(persisted[thirdPartyIdentity], 1)
         XCTAssertEqual(
             Set([
@@ -175,14 +179,16 @@ final class PR29IOSSinkAndHealthKitTests: XCTestCase {
                 energyIdentity,
                 walkingIdentity,
                 cyclingIdentity,
+                routeIdentity,
             ]).count,
-            4
+            5
         )
         XCTAssertTrue([
             workoutIdentity,
             energyIdentity,
             walkingIdentity,
             cyclingIdentity,
+            routeIdentity,
         ].allSatisfy { $0.hasPrefix("noop:my-whoop-noop:workout") })
     }
 
@@ -200,6 +206,38 @@ final class PR29IOSSinkAndHealthKitTests: XCTestCase {
             for: .workouts,
             authorizationStatus: { _ in .sharingAuthorized }
         ))
+    }
+
+    func testRouteCleanupKeepsExistingCursorIndicesAndRequiresAnyPreviousGrant() throws {
+        let types = HealthKitBridge.sourceDeletionTypes(for: .workouts)
+        XCTAssertEqual(types[0].identifier, HKObjectType.workoutType().identifier)
+        XCTAssertEqual(types[3].identifier, HKQuantityType.quantityType(forIdentifier: .distanceCycling)?.identifier)
+        XCTAssertEqual(types[4].identifier, HKSeriesType.workoutRoute().identifier)
+        let routeID = HKSeriesType.workoutRoute().identifier
+        XCTAssertTrue(HealthKitBridge.sourceDeletionAuthorizationAvailable(for: .workouts, hasAttemptedRouteWrite: false,
+            authorizationStatus: { $0.identifier == routeID ? .sharingDenied : .sharingAuthorized }))
+        XCTAssertTrue(HealthKitBridge.sourceDeletionAuthorizationAvailable(for: .workouts, hasAttemptedRouteWrite: false,
+            authorizationStatus: { $0.identifier == routeID ? .notDetermined : .sharingAuthorized }))
+        XCTAssertFalse(HealthKitBridge.sourceDeletionAuthorizationAvailable(for: .workouts, hasAttemptedRouteWrite: true,
+            authorizationStatus: { $0.identifier == routeID ? .sharingDenied : .sharingAuthorized }))
+    }
+
+    func testSavedWorkoutCleanupCursorsRemainValidAfterAppendingRoutePhase() throws {
+        let day = try CivilDay(key: "2025-01-01")
+        let cursors = [
+            HealthKitSourceDeletionCursor(category: .workouts, day: day, componentIndex: 3,
+                lastTimestamp: 1_735_689_600, stableTieBreaker: "old-cycling-page"),
+            HealthKitSourceDeletionCursor(category: .workouts, day: day, componentIndex: 4),
+            HealthKitSourceDeletionCursor(category: .workouts, day: day, phase: .rebuildingRemainingSources),
+        ]
+        for cursor in cursors {
+            let saved = try JSONEncoder().encode(cursor)
+            let restored = try JSONDecoder().decode(HealthKitSourceDeletionCursor.self, from: saved)
+            let request = HealthKitSourceDeletionChunkRequest(sourceDeviceId: "source-a",
+                remainingImportedIds: [], remainingComputedIds: [], category: .workouts,
+                firstDay: day, throughDay: day, timeZoneIdentifier: "UTC", cursor: restored)
+            XCTAssertEqual(try HealthKitSourceDeletionChunkPlanner.interval(for: request).firstDay, day)
+        }
     }
 
     func testReconnectCannotReopenLifecycleSuspension() async throws {

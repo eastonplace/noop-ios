@@ -869,7 +869,7 @@ final class LiftStore: ObservableObject {
     if activeSession != nil { syncLiveActivity() }
   }
 
-  private func syncLiveActivity() {
+  func syncLiveActivity() {
     guard let activeSession else {
       LiftLiveActivityManager.shared.discard(sessionID: nil)
       return

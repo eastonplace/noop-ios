@@ -2,6 +2,7 @@ import Foundation
 import CoreLocation
 import StrandAnalytics   // WorkoutsTrace + TestCentre: the GPS-fix line for the Workouts test mode
 import WorkoutRouteExport
+import WhoopStore
 
 // MARK: - GPS workout recording on Apple (#524)
 //
@@ -280,20 +281,26 @@ struct WorkoutRoute: Equatable, Codable, Sendable {
     /// Only measured segments carry export metadata. Legacy polylines remain drawable without
     /// timestamps or guessed accuracy. A restored legacy prefix is not included in this array.
     var pointSegments: [[RecordedRoutePoint]]?
+    /// Exact source lifecycle that saved this route. Older maps remain drawable and manually exportable,
+    /// but automatic HealthKit publication requires an owner that still matches the workout's source.
+    var ownerScope: HistoricalCursorScope?
 
     init(polyline: String, distanceM: Double) {
         self.polyline = polyline
         self.distanceM = distanceM
         segmentPolylines = nil
         pointSegments = nil
+        ownerScope = nil
     }
 
-    init(segmentPolylines: [String], distanceM: Double, pointSegments: [[RecordedRoutePoint]]? = nil) {
+    init(segmentPolylines: [String], distanceM: Double, pointSegments: [[RecordedRoutePoint]]? = nil,
+         ownerScope: HistoricalCursorScope? = nil) {
         let nonempty = segmentPolylines.filter { !RouteMath.decode($0).isEmpty }
         self.polyline = nonempty.first ?? ""
         self.distanceM = distanceM
         self.segmentPolylines = nonempty
         self.pointSegments = pointSegments
+        self.ownerScope = ownerScope
     }
 
     var decodedSegments: [[RouteMath.LatLng]] {
@@ -326,7 +333,7 @@ struct WorkoutRoute: Equatable, Codable, Sendable {
             > (pointSegments ?? []).reduce(0) { $0 + $1.count }
     }
 
-    private enum CodingKeys: String, CodingKey { case polyline, distanceM, segmentPolylines, pointSegments }
+    private enum CodingKeys: String, CodingKey { case polyline, distanceM, segmentPolylines, pointSegments, ownerScope }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -335,13 +342,15 @@ struct WorkoutRoute: Equatable, Codable, Sendable {
         segmentPolylines = try values.decodeIfPresent([String].self, forKey: .segmentPolylines)
         // Damaged optional export metadata must not hide otherwise valid historical route maps.
         pointSegments = try? values.decodeIfPresent([[RecordedRoutePoint]].self, forKey: .pointSegments)
+        ownerScope = try? values.decodeIfPresent(HistoricalCursorScope.self, forKey: .ownerScope)
     }
 }
 
 /// On-device persistence for finished GPS routes, keyed by a workout's natural key (startTs + sport) so a
 /// saved row can look its route back up. The shared `WhoopStore.WorkoutRow` carries no route column on
 /// Apple, so the polyline lives here — mirroring how `moments` / `sleepMarks` / the active-workout
-/// snapshot already persist to `UserDefaults`. Export is an explicit user action.
+/// snapshot already persist to `UserDefaults`. GPX/FIT export is explicit; owned measured routes can
+/// also follow their manual workout into HealthKit when the user grants route write permission.
 ///
 /// The codec (`encodeMap` / `decodeMap`) is pure (no `UserDefaults` dependency) so the persist round-trip
 /// is unit-testable; `store` / `load` / `remove` just thread a `UserDefaults` through it. Bounded so a

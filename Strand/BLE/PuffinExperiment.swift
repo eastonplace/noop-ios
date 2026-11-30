@@ -31,10 +31,8 @@ enum PuffinExperiment {
 
     static let deepDataPermissionDetail = "Off cancels changes that have not been sent. Changes already sent can still apply. NOOP cannot restore earlier strap settings."
 
-    /// Opt-in "Broadcast heart rate": writes the device-config flag `whoop_live_hr_in_adv_ind_pkt="1"`
-    /// so the strap advertises the standard Heart Rate Service (0x180D) + its live HR, pairable by a
-    /// Garmin/Zwift/gym HR client. Reversible, default off; applied on each 5/MG connection and driven by
-    /// `BLEManager.setBroadcastHr(_:)`. Mirrors the Android `PuffinExperiment.KEY_BROADCAST_HR`. (#181)
+    /// Opt-in direct Bluetooth heart-rate broadcasting. WHOOP 4 uses its generic HR-profile command;
+    /// WHOOP 5/MG uses its device-config flag. Saved choices are restored on reconnect.
     static let broadcastHrKey = "noopBroadcastHr"
 
     static var broadcastHrEnabled: Bool { UserDefaults.standard.bool(forKey: broadcastHrKey) }

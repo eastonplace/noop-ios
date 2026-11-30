@@ -1987,6 +1987,14 @@ public final class BLEManager: NSObject, ObservableObject {
     public func send(_ command: WhoopCommand, payload: [UInt8] = [0x00],
                      writeType: CBCharacteristicWriteType = .withoutResponse,
                      responseLabel: String? = nil) {
+        if command == .toggleGenericHRProfile {
+            guard selectedModel.deviceFamily == .whoop4, state.bonded,
+                  Whoop4BroadcastHR.allowsWrite(
+                    payload: payload, enabledInPreferences: PuffinExperiment.broadcastHrEnabled) else {
+                log("Broadcast HR: WHOOP 4 broadcast command refused by the preference or link gate")
+                return
+            }
+        }
         // Radio loss retires the session without waiting for a disconnect callback. Check the central
         // as well so no queued command can use a peripheral whose state has not caught up yet.
         guard central.state == .poweredOn, state.connected,
@@ -4130,19 +4138,21 @@ public final class BLEManager: NSObject, ObservableObject {
         }
     }
 
-    /// EXPERIMENTAL (#181): make a bonded WHOOP 5/MG advertise its heart rate as a standard BLE HR
-    /// sensor (0x180D + the live HR in its manufacturer data) by writing the device-config flag
-    /// `whoop_live_hr_in_adv_ind_pkt` = "1" (on) / "0" (off) via SET_DEVICE_CONFIG (0x77). With it on, a
-    /// Garmin (Edge/watch), Zwift or gym HR client can pair to the WHOOP directly during a workout.
-    /// Validated on real hardware (paired on a Garmin Edge 840). Opt-in, reversible; unlike R22 it is NOT
-    /// on-wrist gated. Re-applied on each 5/MG connection. iOS/Android only (macOS can't bond a 5/MG).
+    /// Enable the family's direct Bluetooth HR broadcast control. WHOOP 4 uses opcode 14;
+    /// WHOOP 5/MG keeps its secure device-config path. Both require the saved opt-in to enable.
     public func setBroadcastHr(_ on: Bool) {
-        guard selectedModel.deviceFamily == .whoop5 else {
-            log("Broadcast HR: needs a WHOOP 5.0/MG strap selected — ignored."); return
-        }
         guard !on || PuffinExperiment.broadcastHrEnabled else {
             log("Broadcast HR: enabling requires the broadcast preference — ignored."); return
         }
+        if selectedModel.deviceFamily == .whoop4 {
+            guard state.connected, state.bonded else {
+                log("Broadcast HR: connect and bond the WHOOP 4 strap first"); return
+            }
+            send(.toggleGenericHRProfile, payload: Whoop4BroadcastHR.payload(enabled: on))
+            log("Broadcast HR: WHOOP 4 \(on ? "enable" : "disable") requested; radio state is not confirmed")
+            return
+        }
+        guard selectedModel.deviceFamily == .whoop5 else { return }
         guard state.connected, whoop5SecureReady else {
             log("Broadcast HR: current WHOOP 5/MG secure session is not ready — ignored."); return
         }
@@ -6758,6 +6768,8 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.requestSync(.connect) }
         startBackfillTimer()   // re-offload the type-47 store every backfillIntervalSeconds
         startKeepAlive()       // always-ping: re-arm realtime, poll battery, watchdog the link
+        // Restore only an explicit saved choice, including an off choice made while disconnected.
+        if let broadcastChoice = PuffinExperiment.savedBroadcastHrChoice { setBroadcastHr(broadcastChoice) }
         enableLiveNotifications(reason: "post-bond")   // includes 0x2A37 standard HR — the fallback path
         // #927: RE-DERIVE the want at arm time (same reasoning as the 5/MG branch above): a reconnect
         // outside the overnight window must not arm the flood from a stale precomputed `wantsRealtime`

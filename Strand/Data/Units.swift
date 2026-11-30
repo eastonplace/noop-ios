@@ -101,12 +101,19 @@ enum UnitPrefs {
     }
 
     /// Whether the live-HR Live Activity (Lock Screen + Dynamic Island) may show, iOS only (#336).
-    /// Defaults to ON. The user can turn it off in Notifications settings without digging into iOS
+    /// Defaults to ON. Settings → Workouts has a separate switch for each banner without changing iOS
     /// Settings — `liveActivityEnabled()` reads it default-true so an unset key keeps the old behaviour.
     static let liveActivityKey = "liveActivity.enabled"
-    static func liveActivityEnabled() -> Bool {
-        UserDefaults.standard.object(forKey: liveActivityKey) == nil
-            ? true : UserDefaults.standard.bool(forKey: liveActivityKey)
+    static func liveActivityEnabled(defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: liveActivityKey) == nil
+            ? true : defaults.bool(forKey: liveActivityKey)
+    }
+
+    /// Workouts have their own banner choice so hiding passive HR leaves workout controls available.
+    static let workoutLiveActivityKey = "liveActivity.workout.enabled"
+    static func workoutLiveActivityEnabled(defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: workoutLiveActivityKey) == nil
+            ? true : defaults.bool(forKey: workoutLiveActivityKey)
     }
 
     /// Resolve the stored raw values into a concrete temperature unit, applying the

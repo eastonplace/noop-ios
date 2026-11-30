@@ -167,10 +167,12 @@ public enum SleepStagerV2 {
 
     static let stageNames = ["deep", "rem", "light", "awake"]
 
-    /// Population sleep-architecture base rates as log-priors (adult TST ≈ light 50 / deep 18 / rem 22 /
+    /// Population sleep-architecture base rates as log-priors (adult TST ≈ light 50 / deep 15 / rem 22 /
     /// waso 10 %). Calibrates the boundary so light wins weak-evidence epochs.
+    /// Upstream #2576 reduced only the deep prior after its 31-subject PSG comparison. Preserve the
+    /// existing wake, REM and light recipe; the prior is a stage preference, not a required nightly share.
     static let baseLogPrior: [String: Double] = [
-        "light": log(0.50), "deep": log(0.18), "rem": log(0.22), "awake": log(0.10)]
+        "light": log(0.50), "deep": log(0.15), "rem": log(0.22), "awake": log(0.10)]
 
     /// Deep is eligible only in the night's lowest ~25 % HR-flatness epochs (≈ deep base rate + margin).
     /// Widened 0.20 -> 0.25 by the multi-subject (AAUWSS + sleep-accel LOSO) deep-boundary tune, which

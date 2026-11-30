@@ -10,7 +10,7 @@ enum AppChangelog {
     /// MARKETING_VERSION) instead of a third hand-maintained copy that drifted; the literal is only the
     /// fallback outside an app bundle. Add the matching entry to `releases` when the version changes.
     static let currentVersion: String =
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.4"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.1.0"
 
     struct Release: Identifiable {
         let version: String
@@ -48,6 +48,17 @@ enum AppChangelog {
 
     /// Newest first. This fork's releases come first; add one for every version bump (see AGENTS.md).
     static let releases: [Release] = [
+        .fork("2.1.0", "Faster updates, wider support", "November 2026", [
+            Feature("waveform.path.ecg", .hrv, "Quicker HRV processing", "Checks heart intervals with fewer repeated reads."),
+            Feature("chart.xyaxis.line", .accent, "Smoother chart selection", "Finds the reading under your finger with less work."),
+            Feature("battery.75percent", .accent, "Less background work", "Spaces routine scoring while keeping updates queued."),
+            Feature("bed.double.fill", .sleep, "Updated sleep estimates", "Adjusts deep sleep to the revised model calibration."),
+            Feature("heart.circle.fill", .heart, "Recent Charge baseline", "Compares each day with its own recent history."),
+            Feature("antenna.radiowaves.left.and.right", .heart, "WHOOP 4 broadcast", "Shares strap heart rate with compatible devices."),
+            Feature("map.fill", .strain, "Apple Health routes", "Adds recorded GPS routes to exported workouts."),
+            Feature("lock.rectangle", .accent, "Lock Screen choices", "Choose heart rate, workout and Lift banners separately."),
+            Feature("checkmark.shield.fill", .accent, "Bug fixes and improvements", "Safer sleep cleanup and local performance reports."),
+        ]),
         .fork("2.0.4", "Steadier WHOOP updates", "October 2026", [
             Feature("arrow.triangle.2.circlepath", .accent, "WHOOP history catch-up", "Keeps pending history scheduled between syncs."),
             Feature("battery.75percent", .accent, "Automatic battery updates", "Fresh WHOOP 4 battery events reach your readout."),

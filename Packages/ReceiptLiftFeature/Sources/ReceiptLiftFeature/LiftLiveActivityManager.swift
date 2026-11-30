@@ -17,6 +17,10 @@ final class LiftLiveActivityManager {
     restTimerEndDate: Date?,
     weightUnit: LiftWeightUnit
   ) {
+    guard LiftLiveActivityPreference.isEnabled() else {
+      discard(sessionID: nil)
+      return
+    }
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
     let state = Self.contentState(
@@ -31,6 +35,10 @@ final class LiftLiveActivityManager {
     if let activity = matchingActivity(for: session.id) {
       liveActivity = activity
       Task { @MainActor [activity] in
+        guard LiftLiveActivityPreference.isEnabled() else {
+          await activity.end(nil, dismissalPolicy: .immediate)
+          return
+        }
         await activity.update(content)
       }
       return
@@ -62,6 +70,10 @@ final class LiftLiveActivityManager {
     restTimerEndDate: Date?,
     weightUnit: LiftWeightUnit
   ) {
+    guard LiftLiveActivityPreference.isEnabled() else {
+      discard(sessionID: nil)
+      return
+    }
     let finalState = Self.contentState(
       session: session,
       progress: progress,
@@ -72,6 +84,10 @@ final class LiftLiveActivityManager {
     guard let activity = matchingActivity(for: session.id) else { return }
     liveActivity = nil
     Task { @MainActor [activity] in
+      guard LiftLiveActivityPreference.isEnabled() else {
+        await activity.end(nil, dismissalPolicy: .immediate)
+        return
+      }
       await activity.end(
         ActivityContent(state: finalState, staleDate: nil),
         dismissalPolicy: .after(Date().addingTimeInterval(60))

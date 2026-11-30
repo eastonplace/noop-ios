@@ -235,6 +235,9 @@ final class Repository: ObservableObject {
     /// Daily metric rows with source provenance, used by vital-sign surfaces that need honest
     /// "WHOOP import / NOOP computed / Apple Health" captions instead of a silent merged row.
     @Published var vitalRows: [SourcedDailyMetric] = []
+    /// Computed rows produced by a wearable import are not measured strap baseline nights.
+    var chargeBaselineExcludedOwnDays: Set<String> = []
+    var chargeBaselineHrvRegimeEpoch: Double = 0
     /// Field-level origin for the two daily values that enter the durable first-paint snapshot. It is built
     /// from merge precedence, never reconstructed by comparing potentially equal numeric values.
     var todayHealthMetricSources: [String: TodayHealthMetricSources] = [:]
@@ -2187,6 +2190,8 @@ final class Repository: ObservableObject {
         sleeps = []
         importedSleep = [:]
         vitalRows = []
+        chargeBaselineExcludedOwnDays = []
+        chargeBaselineHrvRegimeEpoch = 0
         todayHealthMetricSources = [:]
         freshness = .empty
         persistedStrainByDay = [:]
@@ -2411,12 +2416,30 @@ final class Repository: ObservableObject {
         let need: [MetricPoint]
         let debt: [MetricPoint]
         let hasRMSSDSource: Bool
+        let windowChargeBaselineExclusions: Set<String>
+        let nextChargeHrvRegimeEpoch: Double
         do {
             hasRMSSDSource = try await hasStoredRMSSD(in: store)
+            if let first = try await store.whoop5HRVRegimeStart(deviceId: deviceId) {
+                nextChargeHrvRegimeEpoch = ChargeBaselines.hrvRegimeEpoch(firstTimestamp: first, calendar: .current) ?? 0
+            } else {
+                nextChargeHrvRegimeEpoch = 0
+            }
             importedRows = try await requiredUnionDailyMetricsWithSource(
                 store: store, ids: importedReadIds, from: fromDay, to: toDay)
             computedRows = try await requiredUnionDailyMetricsWithSource(
                 store: store, ids: computedReadIds, from: fromDay, to: toDay)
+            var computedRowSources: [String: Double] = [:]
+            for sourceId in computedReadIds {
+                let rows = try await store.metricSeries(
+                    deviceId: sourceId, key: IntelligenceEngine.computedRowSourceMetricKey,
+                    from: fromDay, to: toDay)
+                for row in rows { computedRowSources[sourceId + "|" + row.day] = row.value }
+            }
+            windowChargeBaselineExclusions = Set(computedRows.compactMap { row in
+                computedRowSources[row.sourceId + "|" + row.metric.day] == IntelligenceEngine.wearableFoldRowSource
+                    ? row.metric.day : nil
+            })
             apple = try await store.dailyMetrics(
                 deviceId: Self.appleHealthSource, from: fromDay, to: toDay)
             activityFile = try await store.dailyMetrics(
@@ -2573,6 +2596,10 @@ final class Repository: ObservableObject {
         // loaded once, skip the re-publish and the `refreshSeq` bump entirely , assigning an equal value to
         // an @Published prop still fires objectWillChange, so the skip must cover the assignments too. This
         // is what stops the analyze-tail's burst of refresh() calls each re-firing TodayView.loadAll().
+        let retainedFromDay = Self.dayString(Self.dateByAddingCalendarDays(-Self.dashboardWindowDays, to: now))
+        let nextChargeBaselineExclusions = chargeBaselineExcludedOwnDays.filter {
+            $0 >= retainedFromDay && ($0 < fromDay || $0 > toDay)
+        }.union(windowChargeBaselineExclusions)
         let unchanged = loaded
             && merged.days == days
             && merged.sleeps == sleeps
@@ -2582,6 +2609,8 @@ final class Repository: ObservableObject {
             && merged.freshness == freshness
             && merged.persistedStrainByDay == persistedStrainByDay
             && merged.importedStrainByDay == importedStrainByDay
+            && nextChargeBaselineExclusions == chargeBaselineExcludedOwnDays
+            && nextChargeHrvRegimeEpoch == chargeBaselineHrvRegimeEpoch
         guard !unchanged else {
             let persistence = await refreshTodayHealthSnapshotFromCurrentCachesAndPersist(
                 now: now, refreshGeneration: myGen, authoritativeDayRange: fromDay...toDay)
@@ -2595,6 +2624,8 @@ final class Repository: ObservableObject {
         self.days = merged.days
         self.sleeps = merged.sleeps
         self.vitalRows = merged.vitalRows
+        self.chargeBaselineExcludedOwnDays = nextChargeBaselineExclusions
+        self.chargeBaselineHrvRegimeEpoch = nextChargeHrvRegimeEpoch
         self.todayHealthMetricSources = merged.todayHealthMetricSources
         self.freshness = merged.freshness
         self.persistedStrainByDay = merged.persistedStrainByDay
@@ -5931,7 +5962,9 @@ extension Repository {
                     exactDays: [], snapshotReceipt: snapshotReceipt, storedSnapshot: storedSnapshot,
                     days: days, sleeps: sleeps, vitals: vitalRows, importedSleep: importedSleep,
                     metricSources: todayHealthMetricSources, persistedStrain: persistedStrainByDay,
-                    importedStrain: importedStrainByDay, canonicalHealth: canonicalHealth))
+                    importedStrain: importedStrainByDay, canonicalHealth: canonicalHealth,
+                    chargeBaselineExcludedOwnDays: chargeBaselineExcludedOwnDays,
+                    chargeBaselineHrvRegimeEpoch: chargeBaselineHrvRegimeEpoch))
         }
         let expectedProjectionOwner = sourceDeviceId?.trimmingCharacters(in: .whitespacesAndNewlines)
             ?? canonicalDeviceId
@@ -5977,6 +6010,7 @@ extension Repository {
                 Self.sleepPerformanceV2SourceKey, Self.sleepNeedV2Key,
                 "noop_sleep_baseline_need_v2_min", "noop_sleep_strain_need_v2_min",
                 "noop_sleep_debt_need_v2_min", "noop_sleep_nap_credit_v2_min",
+                IntelligenceEngine.computedRowSourceMetricKey,
             ]
         )
         guard read.databaseInstanceId == todayHealthSnapshotContext?.databaseInstanceId else {
@@ -6001,6 +6035,23 @@ extension Repository {
             read.dailyRows.filter { importedIds.contains($0.sourceId) })
         let computedWinners = RepositoryExactAuthoritativeMerge.bestRowsPreservingSource(
             read.dailyRows.filter { computedIds.contains($0.sourceId) })
+        let computedRowSources = Dictionary(read.metricRows.compactMap { point -> (String, Double)? in
+            guard point.key == IntelligenceEngine.computedRowSourceMetricKey else { return nil }
+            return (point.sourceId + "|" + point.day, point.value)
+        }, uniquingKeysWith: { _, new in new })
+        let exactChargeBaselineExclusions = Set(computedWinners.compactMap { day, row in
+            computedRowSources[row.sourceId + "|" + day] == IntelligenceEngine.wearableFoldRowSource ? day : nil
+        })
+        let nextChargeBaselineExclusions = chargeBaselineExcludedOwnDays
+            .subtracting(authoritativeKeys).union(exactChargeBaselineExclusions)
+        let nextChargeHrvRegimeEpoch: Double
+        if let first = try await store.whoop5HRVRegimeStart(deviceId: deviceId) {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: recordedTimeZoneIdentifier) ?? .current
+            nextChargeHrvRegimeEpoch = ChargeBaselines.hrvRegimeEpoch(firstTimestamp: first, calendar: calendar) ?? 0
+        } else {
+            nextChargeHrvRegimeEpoch = 0
+        }
         let appleWinners = RepositoryExactAuthoritativeMerge.bestRowsPreservingSource(
             read.dailyRows.filter { $0.sourceId == Self.appleHealthSource })
         let importedDaily = importedWinners.values.map(\.metric).sorted { $0.day < $1.day }
@@ -6161,7 +6212,9 @@ extension Repository {
                 metricSources: nextMetricSources,
                 persistedStrain: nextPersistedStrain,
                 importedStrain: nextImportedStrain,
-                canonicalHealth: nextCanonical
+                canonicalHealth: nextCanonical,
+                chargeBaselineExcludedOwnDays: nextChargeBaselineExclusions,
+                chargeBaselineHrvRegimeEpoch: nextChargeHrvRegimeEpoch
             ))
         notifyCanonicalCommit()
         return outcome

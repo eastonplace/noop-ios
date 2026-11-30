@@ -142,6 +142,7 @@ final class AppModel: ObservableObject {
     /// The single durable owner for receipt admission, exact-day analysis, verified snapshots, and
     /// downstream outbox work. Launch, foreground, and burst-finalization signals all enter this actor.
     private lazy var historicalPipelineRuntime = makeHistoricalPipelineRuntime()
+    private let backgroundOffloadRescoreAdmission = BackgroundOffloadRescoreAdmission()
     /// Broad-repair evidence has no exact civil-day authority. It is therefore owned by a separate durable
     /// maintenance lane. Only the active source can publish; lifecycle changes durably cancel old scopes.
     private lazy var fullHistoryRepairMaintenance = makeFullHistoryRepairMaintenance()
@@ -1895,6 +1896,7 @@ final class AppModel: ObservableObject {
         let descriptor = deviceRegistry.flatMap { try? $0.sourceDescriptor(for: trimmed) }
         let repoMoved = repo.adoptActiveSource(descriptor)
         guard repoMoved else { return }
+        backgroundOffloadRescoreAdmission.reset()
         live.append(log: "Read spine re-pointed to active device after registry change (#814).")
         _ = await repo.refresh(.activeDeviceChanged)
         _ = await signalHistoricalPipeline()
@@ -1999,6 +2001,7 @@ final class AppModel: ObservableObject {
             transitionScope: transitionScope,
             previousSinkContextId: plannedRecord.previousSinkContextId)
         try await coordinator.perform(plannedRecord: plannedRecord)
+        backgroundOffloadRescoreAdmission.reset()
         try registry.reload()
         live.append(log: "Source transition committed for \(sourceDeviceId).")
     }
@@ -2120,7 +2123,7 @@ final class AppModel: ObservableObject {
         } else {
             live.append(log: "Backfill: refreshing dashboard cache from timestamp-heal publication")
         }
-        let pipeline = await signalHistoricalPipeline()
+        let pipeline = await signalHistoricalPipeline(trigger: watermark == nil ? .durablePipeline : .offload)
         if pipeline.completedWork > 0 {
             await refreshV5Signals()
             return
@@ -2142,22 +2145,30 @@ final class AppModel: ObservableObject {
     /// Signal the durable pipeline. Counts are diagnostic only; durable work remains the source of truth.
     private func signalHistoricalPipeline(
         hasBackgroundGrant: Bool = false,
-        includeBroadMaintenance: Bool = true
+        includeBroadMaintenance: Bool = true,
+        trigger: RescoreBackgroundPolicy.Trigger = .durablePipeline
     ) async -> HistoricalPipelineRuntimeResult {
         #if os(iOS)
-        let admission = RescoreBackgroundPolicy.decide(
+        let runtimePassInProgress = await historicalPipelineRuntime.isRunning
+        let admissionOutcome = await backgroundOffloadRescoreAdmission.run(
             isBackground: RescoreBackgroundPolicy.isBackgrounded,
-            trigger: .durablePipeline,
-            hasBackgroundGrant: hasBackgroundGrant
-        )
-        if admission == .runWithBackgroundFallback {
-            HistoricalScoringBackgroundTaskRegistrar.schedule()
-            live.append(log: "Historical pipeline: paced background scoring started; recovery wake armed.")
+            trigger: trigger,
+            hasBackgroundGrant: hasBackgroundGrant,
+            sourceContext: repo.notificationSourceContext,
+            runtimePassInProgress: runtimePassInProgress,
+            scheduleFallback: { HistoricalScoringBackgroundTaskRegistrar.schedule() },
+            log: { live.append(log: $0) }
+        ) {
+            await intelligence.enqueuePendingTimestampHealMaintenance()
+            return await historicalPipelineRuntime.signal()
         }
-        #endif
-
+        let result = admissionOutcome.result
+        let admitBroadMaintenance = admissionOutcome.shouldSignalBroadMaintenance(requested: includeBroadMaintenance)
+        #else
         await intelligence.enqueuePendingTimestampHealMaintenance()
         let result = await historicalPipelineRuntime.signal()
+        let admitBroadMaintenance = includeBroadMaintenance
+        #endif
         // CORE-01 (#980): the pipeline's commitOutbox step only enqueues widget, Live Activity and HealthKit
         // rows. A strap backfill usually finishes while the app is backgrounded, where no scene event drains
         // them, so a pass that committed work wakes the outbox here, before broad maintenance can delay it.
@@ -2167,7 +2178,7 @@ final class AppModel: ObservableObject {
         // Broad repair is intentionally separate from the exact receipt drain. It can only acquire work
         // after this call has had a chance to admit/finish current-day work, and its own idle gate enforces
         // Today-first-paint plus background/no-import/no-workout conditions.
-        if includeBroadMaintenance {
+        if admitBroadMaintenance {
             await fullHistoryRepairMaintenance.signal()
         }
         if result.admittedReceipts > 0 || result.completedWork > 0 {
@@ -2981,6 +2992,7 @@ final class AppModel: ObservableObject {
             return .failure(.storeUnavailable)
         }
         do {
+            let routeOwner = try await store.historicalCursorScope(deviceId: deviceId)
             _ = try await store.upsertWorkouts([row], deviceId: deviceId)
             // From here a failure leaves the row in Workouts, so a discard has to take it back.
             pendingWorkoutRowKey = WorkoutRowKey(startTs: row.startTs, sport: row.sport)
@@ -2994,7 +3006,8 @@ final class AppModel: ObservableObject {
             // A workout that was paused keeps its pauses next to its route, so the detail screen, the rescore pass and the
             // Health write-back leave the same paused time out as the live session did.
             WorkoutPauseStore.store(pauses, startTs: saved.startTs, sport: saved.sport)
-            if let route {
+            if var route {
+                route.ownerScope = routeOwner
                 RouteStore.store(route, startTs: saved.startTs, sport: saved.sport)
                 guard RouteStore.load(startTs: saved.startTs, sport: saved.sport) == route else {
                     workoutFinishState = .failed(WorkoutFinishError.readBackMissing.localizedDescription)

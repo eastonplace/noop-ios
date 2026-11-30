@@ -2112,9 +2112,16 @@ public enum SleepStager {
         let windowS = 5 * 60
         var out: [HrvWindow] = []
         var t = start
+        // The admitted segment is chronological. Carry its cursor between windows so every beat is
+        // visited once. Preserve this fork's half-open window boundaries and checked timestamp math.
+        var i = seg.startIndex
         while t < end {
             let windowEnd = SleepTimestampMath.adding(windowS, to: t) ?? end
-            let bucket = seg.filter { $0.ts >= t && $0.ts < windowEnd }.map { Double($0.rrMs) }
+            while i < seg.endIndex && seg[i].ts < t { i += 1 }
+            var j = i
+            while j < seg.endIndex && seg[j].ts < windowEnd { j += 1 }
+            let bucket = seg[i..<j].map { Double($0.rrMs) }
+            i = j
             // Full clean (range + Malik ectopic rejection), not just range — matches the
             // analyze() pipeline. The 0x2A37 RR on a WHOOP 5/MG is PPG-derived and noisier
             // than a 4.0's; rMSSD is built from SUCCESSIVE differences, so an un-rejected
