@@ -645,7 +645,6 @@ private struct CalendarMap: View {
 }
 
 private struct CalendarDayCell: View {
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @Environment(Hub.self) private var hub
     let metric: Measure
     let series: SignalSeries
@@ -676,11 +675,14 @@ private struct CalendarDayCell: View {
                     .frame(width: 30, height: 30)
                     .background(selected ? .white : .clear, in: Circle())
                 if metric == .recovery {
-                    // Keep low scores just as visible as high scores. Offer a second cue
-                    // for people who distinguish the three bands without relying on color.
-                    let width: CGFloat = differentiate ? (band == .high ? 26 : band == .moderate ? 18 : 10) : 22
-                    Capsule().fill(Palette.recovery(value))
-                        .frame(width: width, height: 4)
+                    // Match the displayed score. Zero has an empty track, missing days have none.
+                    let percent = RecoveryBand.percent(value) ?? 0
+                    Capsule().fill(Palette.raised)
+                        .frame(width: 26, height: 4)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(Palette.recovery(value))
+                                .frame(width: 26 * CGFloat(percent) / 100, height: 4)
+                        }
                         .opacity(band == nil ? 0 : 1)
                 } else {
                     Capsule().fill(Palette.raised)
