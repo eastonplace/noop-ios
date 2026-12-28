@@ -82,7 +82,7 @@ struct Scores: View {
             GeometryReader { geometry in
                 let size = geometry.size.width
                 ZStack {
-                    Arc(value: value, metric: key, color: tint, width: size * 0.068)
+                    Arc(value: value, metric: key, color: tint, width: size * 0.058)
                     Text(hub.units.value(value, key))
                         .font(.system(size: size * (key == .strain && !hub.units.strain100 ? 0.265 : 0.32),
                                       weight: .regular, design: .rounded))
@@ -133,6 +133,15 @@ private struct Arc: View {
                             style: StrokeStyle(lineWidth: width, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-        }.padding(width / 2)
+        }.padding(width * 1.12)
+        .overlay {
+            if progress > 0 {
+                let line = width * 0.21
+                Circle().trim(from: 0, to: progress)
+                    .stroke(color.opacity(0.84), style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .padding(line / 2)
+                    .rotationEffect(.degrees(-90))
+            }
+        }
     }
 }
