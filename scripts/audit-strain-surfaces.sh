@@ -4,7 +4,20 @@ set -eu
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$repo_root"
 
+if [[ -d Modules ]]; then
+    exec python3 Verification/Tools/guard.py
+fi
+[[ -d Strand/Screens && -d StrandiOS ]]
+command -v rg >/dev/null
 violations=""
+roots=(Strand/Screens StrandiOS)
+for optional in StrandWidgets StrandWatch; do
+    if [[ -d "$optional" ]]; then roots+=("$optional"); fi
+done
+if ! matches=$(rg -n '\.strain\b' "${roots[@]}"); then
+    echo "Strain source scan failed or found no expected reads." >&2
+    exit 1
+fi
 while IFS= read -r match; do
     case "$match" in
         Strand/Screens/TrendsView.swift:*|\
@@ -27,7 +40,7 @@ while IFS= read -r match; do
             ;;
     esac
 done <<EOF
-$(rg -n '\.strain\b' Strand/Screens StrandiOS StrandWidgets StrandWatch 2>/dev/null || true)
+$matches
 EOF
 
 if [ -n "$violations" ]; then

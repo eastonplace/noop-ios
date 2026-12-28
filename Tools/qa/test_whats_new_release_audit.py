@@ -169,6 +169,16 @@ class WhatsNewReleaseAuditTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("compare", result.stdout)
 
+    def test_each_module_layout_runtime_root_requires_bump(self):
+        for folder in ("App", "Shared", "Extension", "Modules/NOOPLogic/Sources/NOOPLogic"):
+            with self.subTest(folder=folder):
+                base = self.git("rev-parse", "HEAD")
+                source = self.root / folder / "Runtime.swift"
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text("struct Change {}")
+                self.commit("runtime change")
+                self.assertNotEqual(self.audit(base=base).returncode, 0)
+
     def test_unchanged_version_is_rejected(self):
         (self.root / "Strand/App.swift").write_text("// user-facing change\n")
         self.commit("feature without bump")
