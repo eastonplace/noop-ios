@@ -309,7 +309,8 @@ final class AgendaTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 25))
         XCTAssertTrue(first.isHittable && second.isHittable)
         XCTAssertLessThan(first.frame.midX, second.frame.midX)
-        XCTAssertLessThan(first.frame.maxY, app.buttons["today.train"].frame.minY)
+        XCTAssertLessThan(app.buttons["today.train"].frame.maxY, first.frame.minY)
+        XCTAssertLessThan(first.frame.maxY, app.buttons["today.heartRate"].frame.minY)
         XCTAssertFalse(app.buttons["today.stress"].firstMatch.isHittable)
         capture("reordered", app)
     }
@@ -321,7 +322,15 @@ final class AgendaTests: XCTestCase {
         let stress = app.buttons["today.stress"].firstMatch
         XCTAssertTrue(health.waitForExistence(timeout: 10))
         XCTAssertTrue(stress.isHittable)
-        XCTAssertLessThan(health.frame.maxY, app.buttons["today.train"].frame.minY)
+        let next = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'today.plan.'")).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 6))
+        XCTAssertLessThanOrEqual(app.buttons["today.train"].frame.maxY, next.frame.minY)
+        let completed = app.buttons["today.activity"].firstMatch
+        if completed.exists {
+            XCTAssertLessThanOrEqual(completed.frame.maxY, next.frame.minY)
+        }
+        XCTAssertLessThan(next.frame.maxY, health.frame.minY)
+        XCTAssertLessThan(health.frame.maxY, app.buttons["today.heartRate"].frame.minY)
         XCTAssertFalse(stress.frame.intersects(health.frame))
         for button in [health, stress] {
             button.tap()
