@@ -19,7 +19,7 @@ struct ReviewActivity: View {
                 !(hub.dashboard.page?.sessions.contains { $0.end > activity.start && $0.start < activity.end } ?? true)
         } ?? []
         SettingsList {
-            if !loaded { ProgressView().accessibilityLabel("Loading activities") }
+            if !loaded { ReadProgress("Loading activities", showsTitle: false) }
             else if candidates.isEmpty && !failed { Text("No activities waiting for review.").foregroundStyle(.secondary) }
             else {
                 ForEach(candidates, id: \.start) { activity in
@@ -32,10 +32,9 @@ struct ReviewActivity: View {
                         }
                         .padding(.vertical, 6)
                         LabeledContent("Average heart rate", value: hub.units.value(activity.averageHR, .heartRate, units: true))
-                        Picker("Activity", selection: Binding(get: { sports[activity.start] ?? "Other" },
-                                                            set: { sports[activity.start] = $0 })) {
-                            ForEach(choices, id: \.self) { Text($0).tag($0) }
-                        }
+                        NOOPChoice("Activity", selection: Binding(get: { sports[activity.start] ?? "Other" },
+                                                                set: { sports[activity.start] = $0 }),
+                                   options: choices) { $0 }
                         Button("Review workout") { review(activity) }.disabled(hub.training.isActive || !hub.training.isReady)
                         Button("Dismiss suggestion", role: .destructive) { Task { await ignore(activity) } }
                     }

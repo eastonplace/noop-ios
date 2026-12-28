@@ -100,15 +100,17 @@ public struct CoachView: View {
                     .disabled(model.busy)
             }.plainChrome()
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("New chat", systemImage: "square.and.pencil") { voice.stop(); model.select() }
+                NOOPMenu("Coach options") {
+                    NOOPOption("New chat") { voice.stop(); model.select() }
                     if !model.thread.messages.isEmpty {
                         ShareLink(item: model.thread.transcript, subject: Text(model.thread.title)) {
                             Label("Share transcript", systemImage: "square.and.arrow.up")
+                                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
                     }
-                    Button("Questions", systemImage: "text.bubble") { show(.tools) }
-                    Button("Coach privacy", systemImage: "lock.shield") { show(.privacy) }
+                    NOOPOption("Questions") { show(.tools) }
+                    NOOPOption("Coach privacy") { show(.privacy) }
                 } label: { Label("Coach options", systemImage: "ellipsis") }
                 .disabled(model.busy)
             }.plainChrome()

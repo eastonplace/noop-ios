@@ -73,10 +73,12 @@ enum TrainDestination: Hashable {
         private let onCoach: (@MainActor () -> Void)?
         private let onBreathe: (@MainActor () -> Void)?
         private let onChooseDate: (@MainActor () -> Void)?
+        private let onRefresh: (@MainActor () async -> Void)?
         public init(
             model: TrainingModel, date: Date? = nil, onDateChange: (@MainActor (Date) -> Void)? = nil,
             onCoach: (@MainActor () -> Void)? = nil, onBreathe: (@MainActor () -> Void)? = nil,
-            onChooseDate: (@MainActor () -> Void)? = nil, openDay: Binding<Date?> = .constant(nil),
+            onChooseDate: (@MainActor () -> Void)? = nil, onRefresh: (@MainActor () async -> Void)? = nil,
+            openDay: Binding<Date?> = .constant(nil),
             @ViewBuilder loadSummary: @escaping @MainActor (Date) -> LoadSummary = { _ in EmptyView() }
         ) {
             self.loadSummary = loadSummary
@@ -88,6 +90,7 @@ enum TrainDestination: Hashable {
             self.onCoach = onCoach
             self.onBreathe = onBreathe
             self.onChooseDate = onChooseDate
+            self.onRefresh = onRefresh
         }
 
         public var body: some View {
@@ -138,6 +141,10 @@ enum TrainDestination: Hashable {
                                 tools
                             }.padding(.horizontal, 16).padding(.bottom, 28)
                         }
+                        .noopRefresh(
+                            active: path.isEmpty && !calendarPresented && quickLift == nil && !model.isPresented,
+                            busy: model.busy, action: onRefresh
+                        )
                         .scrollIndicators(.hidden).accessibilityIdentifier("train.screen")
                         .id(agendaRevision)
                     }
@@ -265,18 +272,17 @@ enum TrainDestination: Hashable {
                     } label: {
                         Image(systemName: "calendar").frame(width: 44, height: 44).contentShape(Rectangle())
                     }.accessibilityLabel("Schedule").accessibilityIdentifier("train.schedule")
-                    Menu {
-                        Button("Add past workout", systemImage: "clock.arrow.circlepath") { path.append(.manual) }
-                        Button("Create routine", systemImage: "square.and.pencil") { path.append(.newRoutine) }
-                        Button("Import routines", systemImage: "square.and.arrow.down") {
+                    NOOPMenu("Training actions") {
+                        NOOPOption("Add past workout") { path.append(.manual) }
+                        NOOPOption("Create routine") { path.append(.newRoutine) }
+                        NOOPOption("Import routines") {
+                            guard model.isReady, !model.isActive else { return }
                             path.append(.importRoutines)
                         }
                         .disabled(!model.isReady || model.isActive)
-                        Button("Intervals", systemImage: "timer") {
-                            model.openIntervals()
-                        }
-                        if let onBreathe { Button("Breathe", systemImage: "wind", action: onBreathe) }
-                        Button("Training settings", systemImage: "slider.horizontal.3") { path.append(.settings) }
+                        NOOPOption("Intervals") { model.openIntervals() }
+                        if let onBreathe { NOOPOption("Breathe") { onBreathe() } }
+                        NOOPOption("Training settings") { path.append(.settings) }
                     } label: {
                         Image(systemName: "ellipsis").font(.body.weight(.medium)).foregroundStyle(Ink.accent)
                             .frame(width: 44, height: 44).contentShape(Rectangle())

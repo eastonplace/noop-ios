@@ -79,7 +79,7 @@ private struct InsightsContent: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 12)
                 }
-                .refreshable { await load() }
+                .noopRefresh { await load() }
             } else if failed {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Couldn’t load insights").font(.title3.weight(.medium))

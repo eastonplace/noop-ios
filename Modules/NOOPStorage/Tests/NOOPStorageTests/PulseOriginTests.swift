@@ -61,3 +61,28 @@ func projectedPulseOriginsRespectModelAndKeepWinningSignal(five: Bool) async thr
     #expect(both.first?.unverifiedPulse == true)
     await store.close()
 }
+
+@Test func stressCacheCannotReplaceFullScoringOrLoseBeatIntervalsAfterWorkoutRead() async throws {
+    let box = try Sandbox()
+    defer { box.destroy() }
+    let store = try HealthStore.openSelected(under: box.folder)
+    let token = try await store.activate(Source(id: "strap", model: "WHOOP 5"))
+    try await store.ingest(.init(id: "mixed", samples: [
+        SensorSample(.heartRate, at: at(0), value: 70, transport: "historical"),
+        SensorSample(.motion, at: at(0), value: 0.5, transport: "historical"),
+        SensorSample(.rr, at: at(0), value: 860, transport: "historical"),
+        SensorSample(.skinTemperature, at: at(0), value: 34, transport: "historical")
+    ]), for: token)
+    let workout = try await store.signalBlocks(from: at(0), to: at(3600), for: token, isFive: true, daily: false)
+    #expect(workout.first?.beats.isEmpty == true)
+    let stress = try await store.signalBlocks(from: at(0), to: at(3600), for: token, isFive: true,
+                                               daily: true, stressOnly: true)
+    #expect(stress.first?.frames.first?.pulse == 70)
+    #expect(stress.first?.beats.first?.milliseconds == 860)
+    #expect(stress.first?.frames.first?.motion == nil)
+    let day = try await store.signalBlocks(from: at(0), to: at(3600), for: token, isFive: true, daily: true)
+    #expect(day.first?.frames.first?.motion == 0.5)
+    #expect(day.first?.frames.first?.temperature == 34)
+    #expect(day.first?.beats.first?.milliseconds == 860)
+    await store.close()
+}

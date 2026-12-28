@@ -20,11 +20,8 @@
                         TrainingSection {
                             Kicker("Workout")
                             TextField("Workout title", text: $draft.title).font(.title2.weight(.medium))
-                            LabeledContent("Session RPE") {
-                                Picker("Session RPE", selection: $draft.effort) {
-                                    Text("Unrated").tag(Int?.none)
-                                    ForEach(1...10, id: \.self) { Text("\($0) / 10").tag(Optional($0)) }
-                                }.labelsHidden().accessibilityLabel("Session RPE")
+                            NOOPChoice("Session RPE", selection: $draft.effort, options: [nil] + (1...10).map(Optional.some)) {
+                                $0.map { "\($0) / 10" } ?? "Unrated"
                             }
                             TextField("Workout notes", text: $draft.note, axis: .vertical).lineLimit(2...5)
                                 .accessibilityIdentifier("train.correction.notes")
@@ -96,13 +93,15 @@
                         Button("Undo") { row.removed.wrappedValue = false }
                             .frame(minWidth: 44, minHeight: 44).accessibilityLabel("Restore \(name) at \(time)")
                     } else {
-                        Menu {
-                            Toggle("Warmup", isOn: row.warmup)
-                            Button("Add set after this one", systemImage: "plus") {
+                        NOOPMenu("Set options") {
+                            NOOPOption("Warmup", selected: item.warmup) {
+                                updateRow(item.id) { $0.warmup.toggle() }
+                            }
+                            NOOPOption("Add set after this one") {
                                 do { try draft.add(after: item.id) }
                                 catch { issue = "Enter a valid weight and rep count before adding a set." }
                             }
-                            Button("Remove set", systemImage: "minus.circle") { row.removed.wrappedValue = true }
+                            NOOPOption("Remove set") { updateRow(item.id) { $0.removed = true } }
                         } label: {
                             Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
                         }.accessibilityLabel("Options for \(name), \(label) at \(time)")
@@ -115,10 +114,14 @@
                     fields {
                         numberField(draft.units.weightUnit, text: row.input.weight, name: "\(name), \(label)", decimal: true)
                         numberField("reps", text: row.input.repetitions, name: "\(name), \(label)", decimal: false)
-                        Menu {
-                            Picker("Set RPE", selection: row.rpe) {
-                                Text("Unrated").tag(Double?.none)
-                                ForEach(1...10, id: \.self) { Text("\($0)").tag(Optional(Double($0))) }
+                        NOOPMenu("Set RPE") {
+                            NOOPOption("Unrated", selected: item.rpe == nil) {
+                                updateRow(item.id) { $0.rpe = nil }
+                            }
+                            ForEach(1...10, id: \.self) { rating in
+                                NOOPOption("\(rating)", selected: item.rpe == Double(rating)) {
+                                    updateRow(item.id) { $0.rpe = Double(rating) }
+                                }
                             }
                         } label: {
                             Text(item.rpe.map { "RPE \($0.formatted())" } ?? "RPE –")
@@ -128,6 +131,11 @@
                     if !item.seed.note.isEmpty { Text(item.seed.note).font(.footnote).foregroundStyle(Ink.secondary) }
                 }
             }
+        }
+
+        private func updateRow(_ id: UUID, _ update: (inout LiftCorrection.Row) -> Void) {
+            guard let index = draft.rows.firstIndex(where: { $0.id == id && !$0.removed }) else { return }
+            update(&draft.rows[index])
         }
 
         private func numberField(_ unit: String, text: Binding<String>, name: String, decimal: Bool) -> some View {

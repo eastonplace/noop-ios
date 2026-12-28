@@ -148,6 +148,8 @@ struct SessionTests {
     @Test func burstDuringSlowWriteDoesNotMergeAcrossSameDeviceReconnect() async throws {
         let f = Fixture(), r = f.radio
         f.verify()
+        var commits: [UUID] = []
+        f.client.onLiveCommit = { commits.append($0) }
         f.store.pause = true
         r.notify([0, 90], 37)
         try await eventually { f.store.gate != nil }
@@ -165,6 +167,7 @@ struct SessionTests {
         #expect(f.store.batches.map { $0.samples.count } == [1, 200, 50])
         #expect(f.store.batches.map { $0.samples[0].bpm } == [90, 77, 80])
         #expect(f.client.liveQueued == 0)
+        #expect(commits == [f.device.id])
     }
 
     @Test func overflowRequestsRecoveryAndDrainsAcceptedReadings() async {
@@ -220,18 +223,23 @@ struct SessionTests {
     @Test func failedFlushDrainsRetainedDataBeforeQueuedSamples() async throws {
         let f = Fixture()
         f.verify()
+        var commits: [UUID] = []
+        f.client.onLiveCommit = { commits.append($0) }
         f.store.pause = true
         f.radio.notify([0, 77], 37)
         try await eventually { f.store.gate != nil }
+        #expect(commits.isEmpty)
         f.radio.notify([0, 78], 37)
         f.store.reject = true
         f.store.pause = false
         f.store.resume()
         try await eventually { f.client.liveWriter == nil }
+        #expect(commits.isEmpty)
         f.store.reject = false
         #expect(await f.client.flushLive())
         #expect(f.store.batches.map { $0.samples.first?.bpm } == [77, 77, 78])
         #expect(f.store.batches[0] == f.store.batches[1])
+        #expect(commits == [f.device.id, f.device.id])
     }
 
     @Test func silentPulseOnlyAlertsUntilExplicitOwnerRetry() throws {
@@ -471,6 +479,8 @@ struct SessionTests {
     @Test func quiesceBlocksReactivationAndLateSamplesUntilExplicitRelease() async throws {
         let f = Fixture(), r = f.radio
         f.verify()
+        var commits: [UUID] = []
+        f.client.onLiveCommit = { commits.append($0) }
         f.client.scan()
         f.store.pause = true
         r.notify([0, 71], 37)
@@ -501,6 +511,7 @@ struct SessionTests {
         f.store.resume()
         try await change.value
         #expect(switched)
+        #expect(commits.isEmpty)
         r.send(.value(old, 37, Data([0, 100])))
         f.client.connect(f.device.id)
         #expect(r.links.count == 1 && f.client.liveWriter == nil)

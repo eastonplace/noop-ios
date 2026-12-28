@@ -94,6 +94,15 @@ public enum MetricsEngine {
         }
     }
 
+    /// A read-only relative timeline for pre-model dates with recorded sleep.
+    /// No sleep inference, baseline update, or daily score publication.
+    public static func relativeStressHistory(_ input: DayInput) -> [StressPoint] {
+        let bounds = DayBounds(input)
+        let series = Series(input.samples, in: bounds)
+        let night = SleepAnalysis.recordedNight(input.sleep, bounds: bounds)
+        return daytimeStress(series, bounds: bounds, night: night, workouts: input.workouts, personal: nil).points
+    }
+
     private static func daytimeStress(_ series: Series, bounds: DayBounds,
                                       night: SleepWindow?, workouts: [TrainingInterval], personal: Double?)
         -> (points: [StressPoint], aggregate: Double?, relative: Double?) {

@@ -34,7 +34,10 @@ import Foundation
     /// the same second. These flags never change normal scoring precedence.
     public internal(set) var unverifiedPulse = false
     public internal(set) var legacyPulse = false
-    let daily: Bool
+    // Only a complete daily read may satisfy a different consumer. A stress
+    // read lacks motion and vitals, and a workout read lacks beat intervals.
+    enum Coverage { case daily, workout, stress }
+    let coverage: Coverage
     var firstVector: SIMD3<Double>?
     var lastVector: SIMD3<Double>?
     var counts = [Int](repeating: 0, count: 10)
@@ -97,7 +100,8 @@ extension HealthStore {
     /// Read all aligned streams over exact half-open bounds. Complete UTC hours are reusable
     /// between overlapping calendar days. Partial boundary reads retain subsecond filtering.
     @_spi(Scoring) public func signalBlocks(from: Date, to: Date, for token: SourceToken, isFive: Bool,
-                                            daily: Bool) throws -> [SignalBlock] {
+                                            daily: Bool, stressOnly: Bool = false) throws -> [SignalBlock] {
+        guard !stressOnly || daily else { throw StorageError.invalid("stress needs beat intervals") }
         try window(from, to)
         guard from.unix >= 0, to.unix < 253_402_300_800, to.timeIntervalSince(from) <= 48 * 3600 else {
             throw StorageError.invalid("signal dates")
@@ -107,6 +111,7 @@ extension HealthStore {
         if projection?.source != token.id || projection?.five != isFive || projection?.version != version {
             projection = ProjectionCache(source: token.id, five: isFive, version: version)
         }
+        let coverage: SignalBlock.Coverage = stressOnly ? .stress : daily ? .daily : .workout
         var blocks: [SignalBlock] = []
         var counts = [Int](repeating: 0, count: 10)
         var lower = from.unix
@@ -117,10 +122,10 @@ extension HealthStore {
             let upper = min(to.unix, boundary)
             let cacheable = lower == boundary - 3600 && upper == boundary
             let block: SignalBlock
-            if cacheable, let ready = projection?.hours[hour], !daily || ready.daily {
+            if cacheable, let ready = projection?.hours[hour], ready.coverage == .daily || ready.coverage == coverage {
                 block = ready
             } else {
-                block = try project(lower, upper, token.id, daily: daily, five: isFive)
+                block = try project(lower, upper, token.id, coverage: coverage, five: isFive)
                 if cacheable { projection?.remember(block, at: hour) }
             }
             for n in counts.indices where daily || n < 4 {
@@ -153,12 +158,14 @@ private extension HealthStore {
                            [.text(source),.integer(Int64(kind.rawValue)),.number(from),.number(to)])
     }
 
-    func project(_ from: Double, _ to: Double, _ source: String, daily: Bool, five: Bool) throws -> SignalBlock {
+    func project(_ from: Double, _ to: Double, _ source: String, coverage: SignalBlock.Coverage,
+                 five: Bool) throws -> SignalBlock {
         let first = Int(from)
         let count = Int(ceil(to)) - first
-        var block = SignalBlock(start: first, frames: Array(repeating: SignalFrame(), count: count), daily: daily)
-        for i in 0..<(daily ? 10 : 4) {
+        var block = SignalBlock(start: first, frames: Array(repeating: SignalFrame(), count: count), coverage: coverage)
+        for i in 0..<(coverage == .workout ? 4 : 10) {
             let kind = Self.dailyKinds[i]
+            if coverage == .stress && kind != .heartRate && kind != .worn && kind != .rr { continue }
             if kind == .rr {
                 let lower = five ? from : floor(from / 3600) * 3600
                 let upper = five ? to : ceil(to / 3600) * 3600

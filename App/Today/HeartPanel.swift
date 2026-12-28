@@ -7,6 +7,16 @@ struct HeartPanel: View {
     let data: DailyOverview
     var detail = false
     @State private var hours: Int?
+    @State private var choosingRange = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func showRange(_ show: Bool) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { choosingRange = show }
+    }
+
+    private func rangeName(_ hours: Int) -> String {
+        hours == 0 ? "Full day" : hours == 1 ? "1 hour" : "\(hours) hours"
+    }
 
     var body: some View {
         let start = hub.dashboard.day
@@ -27,22 +37,40 @@ struct HeartPanel: View {
                     }.buttonStyle(.plain).accessibilityIdentifier("today.heartRate")
                 }
                 Spacer()
-                Menu {
-                    Picker("Heart rate range", selection: Binding(get: { visible }, set: { hours = $0 })) {
-                        Text("Full day").tag(0)
-                        Text("6 hours").tag(6)
-                        Text("2 hours").tag(2)
-                        Text("1 hour").tag(1)
-                    }
-                } label: {
+                Button { showRange(!choosingRange) } label: {
                     HStack(spacing: 5) {
                         Text(visible == 0 ? "Day" : "\(visible)h")
                         Image(systemName: "chevron.down").imageScale(.small)
-                    }.font(.caption.weight(.medium)).foregroundStyle(Palette.soft)
+                            .rotationEffect(.degrees(choosingRange ? 180 : 0))
+                    }.font(.caption.weight(.medium)).foregroundStyle(choosingRange ? Palette.ink : Palette.soft)
                         .frame(minWidth: 45, minHeight: 44).contentShape(Rectangle())
-                }.accessibilityLabel("Heart rate range")
-                    .accessibilityValue(visible == 0 ? "Full day" : visible == 1 ? "1 hour" : "\(visible) hours")
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(choosingRange ? "Close heart rate range" : "Heart rate range")
+                    .accessibilityValue(rangeName(visible))
                     .accessibilityIdentifier("heart.range")
+            }
+            if choosingRange {
+                HStack(spacing: 0) {
+                    ForEach([1, 2, 6, 0], id: \.self) { length in
+                        Button {
+                            hours = length
+                            showRange(false)
+                        } label: {
+                            Text(length == 0 ? "Day" : "\(length)h")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(length == visible ? Palette.ink : Palette.soft)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .overlay(alignment: .bottom) {
+                                    if length == visible { Capsule().frame(width: 25, height: 2) }
+                                }.contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(rangeName(length))
+                        .accessibilityAddTraits(length == visible ? .isSelected : [])
+                        .accessibilityIdentifier("heart.range.\(length)")
+                    }
+                }.padding(.bottom, 8).transition(.opacity)
+                    .accessibilityAction(.escape) { showRange(false) }
             }
             if pulse.series.isEmpty {
                 if hub.dashboard.current && hub.wrist.connected {
@@ -63,6 +91,8 @@ struct HeartPanel: View {
             }
         }
         .sectionRule(detail ? 5 : 2)
+        .onChange(of: hub.tab) { _, _ in choosingRange = false }
+        .onChange(of: hub.panel) { _, _ in choosingRange = false }
     }
 }
 

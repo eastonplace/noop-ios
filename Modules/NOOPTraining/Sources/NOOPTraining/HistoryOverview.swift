@@ -179,17 +179,15 @@ struct HistoryOverview {
         private func filters(_ sports: [String]) -> some View {
             layout {
                 filter(sport ?? "All sports", id: "sport") {
-                    Picker("Sport", selection: $sport) {
-                        Text("All sports").tag(String?.none)
-                        ForEach(sports, id: \.self) { name in Text(name).tag(Optional(name)) }
+                    NOOPOption("All sports", selected: sport == nil) { sport = nil }
+                    ForEach(sports, id: \.self) { name in
+                        NOOPOption(name, selected: sport == name) { sport = name }
                     }
                 }
                 if !type.isAccessibilitySize { Spacer(minLength: 8) }
                 filter(source.rawValue, id: "source") {
-                    Picker("Source", selection: $source) {
-                        ForEach(HistoryOverview.Source.allCases, id: \.self) { item in
-                            Text(item.rawValue).tag(item)
-                        }
+                    ForEach(HistoryOverview.Source.allCases, id: \.self) { item in
+                        NOOPOption(item.rawValue, selected: source == item) { source = item }
                     }
                 }
             }
@@ -222,8 +220,8 @@ struct HistoryOverview {
             }
         }
 
-        private func filter<Options: View>(_ name: String, id: String, @ViewBuilder options: () -> Options) -> some View {
-            Menu(content: options) {
+        private func filter<Options: View>(_ name: String, id: String, @ViewBuilder options: @escaping () -> Options) -> some View {
+            NOOPMenu("Filter by " + id) { options() } label: {
                 HStack(spacing: 5) {
                     Text(name).font(.subheadline.weight(.medium))
                     Image(systemName: "chevron.down").font(.caption2)

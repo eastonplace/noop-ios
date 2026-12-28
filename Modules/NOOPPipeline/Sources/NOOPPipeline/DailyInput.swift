@@ -178,6 +178,36 @@ public struct DailyOptions: Sendable {
 }
 
 extension SourceSession {
+    /// Lazy display-only read for a protected day. Never add this to the scoring
+    /// frontier. Read just the selected local daytime, retaining the same signal
+    /// precedence, off-wrist mask and workout periods used for measured days.
+    public func legacyStress(for date: Date, asOf now: Date, options: DailyOptions) async throws -> [StressPoint] {
+        try await check()
+        let clock = options.clock
+        let key = clock.key(date)
+        let rows = try await store.days(from: key, through: key, source: id, displayStress: true)
+        guard let row = rows.first, row.fromLegacyStore, row.payload == nil else { return [] }
+        let page = try await page(date, clock: clock, history: rows, report: nil)
+        let local = page.clock(default: clock)
+        guard let day = local.start(key),
+              let start = local.calendar.date(bySettingHour: 6, minute: 0, second: 0, of: day),
+              let stop = local.calendar.date(bySettingHour: 22, minute: 0, second: 0, of: day) else { return [] }
+        let end = min(now, stop)
+        guard end > start else { return [] }
+        let periods = try await intervals(page.sessions.filter { $0.start < end && $0.end > start },
+                                          profile: nil, through: now)
+        let blocks = try await store.signalBlocks(from: start, to: end, for: token, isFive: isFive,
+                                                  daily: true, stressOnly: true)
+        let signals = try ScoringSignals(blocks, day: day, five: isFive, daily: true)
+        let input = DayInput(day: day, timeZone: local.calendar.timeZone, asOf: now, profile: options.profile,
+                             samples: signals.samples, sleep: page.nights.compactMap { $0.window() },
+                             workouts: periods, detectSleep: false)
+        let points = MetricsEngine.relativeStressHistory(input)
+        try Task.checkCancellation()
+        try await check()
+        return points
+    }
+
     func makeInput(date: Date, now: Date, options: DailyOptions, page: DayPage,
                    reviewOwner: HistoryReview.Owner? = nil) async throws -> DayInput? {
         let clock = page.clock(default: options.clock)

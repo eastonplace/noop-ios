@@ -39,7 +39,11 @@ struct SleepView: View {
                             .sectionRule(12).id(night.start)
                         NightVitals(summary: page.summary)
                         if let source = hub.source {
-                            OvernightChart(stages: stages, times: times, session: source)
+                            let window = OvernightWindow(session: source, day: hub.dashboard.day,
+                                                         localZone: hub.clock.calendar.timeZone, recordedZone: zone,
+                                                         night: night, original: request.original)
+                            OvernightChart(stages: stages, times: times, session: source, window: window)
+                                .id(window)
                         }
                     } else {
                         let saved = page.sleepSummaryWithoutTimes
@@ -77,7 +81,7 @@ struct SleepView: View {
             }.padding(.horizontal, 16).padding(.bottom, 28)
         }
         .customScroll().toolbar(.hidden, for: .navigationBar)
-        .refreshable { await hub.refresh() }.accessibilityIdentifier("sleep.screen")
+        .pullToUpdate(.sleep).accessibilityIdentifier("sleep.screen")
         .sheet(item: $edit, onDismiss: { hub.sleepEditorPresented = false }) { request in
             NavigationStack { NightEditor(request: request) }
                 .onAppear { hub.sleepEditorPresented = true }
@@ -787,22 +791,55 @@ private struct NapList: View {
     }
 }
 
+/// A revision re-reads both channels. Only the same night can keep its
+/// previous plot and inspection while that read is in flight.
+struct OvernightWindow: Hashable {
+    let store: ObjectIdentifier
+    let source: String
+    let generation: Int64
+    let day, start, end: Date
+    let localZone, recordedZone: TimeZone
+    let corrected: Bool
+    let originalStart: Date?
+    let origin: String?
+    let edited: Bool?
+
+    init(session: SourceSession, day: Date, localZone: TimeZone, recordedZone: TimeZone,
+         night: SleepWindow, original: StoredSleep? = nil) {
+        store = ObjectIdentifier(session.store)
+        source = session.id
+        generation = session.token.generation
+        self.day = day
+        self.localZone = localZone
+        self.recordedZone = recordedZone
+        start = night.start
+        end = night.end
+        corrected = night.corrected
+        originalStart = original?.start
+        origin = original?.origin
+        edited = original?.userEdited
+    }
+}
+
 private struct OvernightChart: View {
     @Environment(Hub.self) private var hub
     let stages: StageSummary
     let times: StageTimes
     let session: SourceSession
+    let window: OvernightWindow
     @State private var cursor: SignalPoint?
     @State private var series: SignalSeries?
     @State private var movement: MovementTrace?
-    private struct Window: Equatable {
-        let token: SourceToken
-        let start, end: Date
-        let revision: Int
+    @State private var pulseLoaded: Int?
+    @State private var loaded: Int?
+    @State private var failed: Int?
+
+    private func current(_ revision: Int) -> Bool {
+        !Task.isCancelled && !hub.changingSource && hub.foreground && hub.tab == .sleep &&
+        session.token == hub.source?.token && window.store == hub.source.map({ ObjectIdentifier($0.store) }) &&
+        window.day == hub.dashboard.day && window.localZone == hub.clock.calendar.timeZone &&
+        hub.dashboard.revision == revision
     }
-    @State private var pulseLoaded: Window?
-    @State private var loaded: Window?
-    @State private var failed: Window?
 
     // A pulse point is a one-minute mean. Only pair it with a stage when
     // the whole bucket is inside that recorded period, never across a gap.
@@ -815,11 +852,13 @@ private struct OvernightChart: View {
     }
 
     var body: some View {
-        let request = Window(token: session.token, start: stages.start, end: stages.end, revision: hub.dashboard.revision)
+        let request = hub.dashboard.revision
         VStack(spacing: 0) {
-            if failed == request {
+            if hub.changingSource {
+                EmptyView()
+            } else if failed == request {
                 Button("Retry overnight heart rate") { failed = nil }.frame(minHeight: 44).sectionRule()
-            } else if pulseLoaded == request, let series, !series.isEmpty || movement != nil {
+            } else if loaded != nil || pulseLoaded == request, let series, !series.isEmpty || movement != nil {
                 VStack(alignment: .leading, spacing: 12) {
                     if !series.isEmpty {
                         FlexibleRow(spacing: 8) {
@@ -839,33 +878,42 @@ private struct OvernightChart: View {
                         MovementStrip(trace: movement, cursor: cursor?.at, showsTimes: series.isEmpty, times: times)
                     }
                 }.sectionRule()
-            } else if loaded != request {
-                ProgressView("Loading overnight readings").font(.footnote)
+            } else if loaded == nil {
+                ReadProgress("Loading overnight readings").font(.footnote)
                     .frame(maxWidth: .infinity, minHeight: 64).sectionRule()
             }
         }
         .onChange(of: times.label) { cursor = nil }
         .background {
-            if loaded != request && failed != request {
+            if hub.foreground && !hub.changingSource && loaded != request && failed != request {
                 VisibleTask(tab: .sleep, id: request) {
                     do {
                         let samples = try await session.store.buckets(.heartRate, from: stages.start, to: stages.end,
                                                                       interval: 60, source: session.id)
                         try await session.check()
-                        guard session.token == hub.source?.token, hub.dashboard.revision == request.revision else { return }
-                        cursor = nil
-                        movement = nil
-                        series = PulseOverview(buckets: samples).series
-                        pulseLoaded = request
-                        // Show the pulse first. A missing or unreadable movement channel
-                        // must not hold up the trace or trigger a retry of the pulse data.
+                        guard current(request) else { return }
+                        let pulse = PulseOverview(buckets: samples).series
+                        // On first load pulse can appear immediately. During refresh,
+                        // swap both channels together so movement never blinks out.
+                        if loaded == nil {
+                            cursor = pulse.retained(cursor)
+                            series = pulse
+                            pulseLoaded = request
+                        }
                         let motion = try? await session.overnightMovement(from: stages.start, to: stages.end)
                         try await session.check()
-                        guard session.token == hub.source?.token, hub.dashboard.revision == request.revision else { return }
-                        movement = motion.map(MovementTrace.init)
+                        guard current(request) else { return }
+                        cursor = pulse.retained(cursor)
+                        if series != pulse { series = pulse }
+                        if movement?.data != motion { movement = motion.map(MovementTrace.init) }
                         loaded = request
                     } catch {
-                        if !Task.isCancelled { failed = request }
+                        guard current(request) else { return }
+                        series = nil
+                        movement = nil
+                        cursor = nil
+                        loaded = nil
+                        failed = request
                     }
                 }
             }

@@ -162,11 +162,10 @@ struct StravaSettings: View {
             }
         }
         Section {
-            Picker("Who can see runs", selection: binding(.useStravaVisibility)) {
-                Text("Only Me").tag(false)
-                Text("Strava default").tag(true)
+            NOOPChoice("Who can see runs", selection: binding(.useStravaVisibility), options: [false, true]) {
+                $0 ? "Strava default" : "Only Me"
             }
-            .pickerStyle(.menu).tint(Palette.ink)
+            .tint(Palette.ink)
             .accessibilityIdentifier("strava.visibility")
             .disabled(disabled(.useStravaVisibility))
             control("GPS route", .route).accessibilityIdentifier("strava.route")

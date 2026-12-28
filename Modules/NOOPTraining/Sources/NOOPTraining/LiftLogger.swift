@@ -136,27 +136,36 @@
             .background(Ink.canvas).overlay(alignment: .top) { Divider() }
         }
 
+        // The workout can change between tapping an option and dismissing its sheet.
+        private func liftOption(
+            _ title: String, detail: String? = nil, selected: Bool = false, action: @escaping @MainActor () -> Void
+        ) -> some View {
+            NOOPOption(title, detail: detail, selected: selected) {
+                let now = Date()
+                guard let current = model.session, current.id == session.id, !current.ending,
+                      current.selected == session.selected, current.controlToken(at: now) == session.controlToken(at: now)
+                else { return }
+                action()
+            }
+        }
+
         private func exercise(_ item: Prescription) -> some View {
             let items = session.routine?.items ?? []
             let position = (items.firstIndex(where: { $0.id == item.id }) ?? 0) + 1
             return HStack(alignment: .center, spacing: 2) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Menu {
+                    NOOPMenu("Exercise") {
                         ForEach(items) { target in
-                            Button { select(target) } label: {
-                                if target.id == item.id {
-                                    Label(target.move.name, systemImage: "checkmark")
-                                } else if session.completedMoves.contains(target.id) {
-                                    Label(target.move.name, systemImage: "checkmark.circle")
-                                } else {
-                                    Text(target.move.name)
-                                }
-                            }
+                            liftOption(
+                                target.move.name,
+                                detail: session.completedMoves.contains(target.id) ? "Completed" : nil,
+                                selected: target.id == item.id
+                            ) { select(target) }
                         }
                         Divider()
-                        Button("Add exercise", systemImage: "plus") { choosing = true }
-                        Button("Edit target", systemImage: "slider.horizontal.3") { adjusting = item }
-                        Button("Instructions", systemImage: "info.circle") { viewing = item.move }
+                        liftOption("Add exercise") { choosing = true }
+                        liftOption("Edit target") { adjusting = item }
+                        liftOption("Instructions") { viewing = item.move }
                     } label: {
                         HStack(spacing: 6) {
                             Kicker("Exercise \(position) of \(items.count)", Ink.accent)
@@ -257,9 +266,13 @@
             let title = count < item.sets ? "Set \(count+1) of \(item.sets)" : "Extra set \(count+1)"
             return VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    Menu {
-                        Button(title) { model.liftDrafts.current.warmup = false }
-                        Button("Warmup") { model.liftDrafts.current.warmup = true }
+                    NOOPMenu("Set type") {
+                        liftOption(title, selected: !model.liftDrafts.current.warmup) {
+                            model.liftDrafts.current.warmup = false
+                        }
+                        liftOption("Warmup", selected: model.liftDrafts.current.warmup) {
+                            model.liftDrafts.current.warmup = true
+                        }
                     } label: {
                         HStack(spacing: 5) {
                             Text(model.liftDrafts.current.warmup ? "Warmup" : title).font(.body.weight(.medium))
@@ -268,11 +281,15 @@
                     }.buttonStyle(.plain).accessibilityHint("Choose working set or warmup")
                         .accessibilityIdentifier("train.set.kind")
                     Spacer(minLength: 2)
-                    Menu {
-                        Picker("RPE", selection: $model.liftDrafts.current.rpe) {
-                            Text("Unrated").tag(Double?.none)
-                            ForEach(1...10, id: \.self) { Text("RPE \($0)").tag(Optional(Double($0))) }
-                        }.pickerStyle(.inline)
+                    NOOPMenu("RPE") {
+                        liftOption("Unrated", selected: model.liftDrafts.current.rpe == nil) {
+                            model.liftDrafts.current.rpe = nil
+                        }
+                        ForEach(1...10, id: \.self) { rating in
+                            liftOption("RPE \(rating)", selected: model.liftDrafts.current.rpe == Double(rating)) {
+                                model.liftDrafts.current.rpe = Double(rating)
+                            }
+                        }
                     } label: {
                         Text(model.liftDrafts.current.rpe.map { "RPE \($0.formatted())" } ?? "RPE")
                             .font(.subheadline.weight(.medium))
@@ -280,17 +297,17 @@
                             .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
                     }.buttonStyle(.plain).accessibilityHint("Rate perceived effort")
                         .accessibilityIdentifier("train.set.effort")
-                    Menu {
-                        Button("Set note", systemImage: "square.and.pencil") {
+                    NOOPMenu("Set options") {
+                        liftOption("Set note") {
                             model.liftDrafts.current.showingNote = true
                             focused = .note
                         }
                         Divider()
-                        Button("Bodyweight") {
+                        liftOption("Bodyweight") {
                             model.liftDrafts.current.fillLoad(0, locale: locale)
                         }
-                        Button("Plate loader", systemImage: "scalemass") { plates = true }
-                        Button("Edit target", systemImage: "slider.horizontal.3") { adjusting = item }
+                        liftOption("Plate loader") { plates = true }
+                        liftOption("Edit target") { adjusting = item }
                     } label: {
                         Image(systemName: "ellipsis").font(.body.weight(.medium))
                             .frame(width: 44, height: 44, alignment: .trailing).contentShape(.rect)
@@ -594,9 +611,8 @@
                         LabeledContent("Reps", value: set.reps.formatted())
                     }
                     Toggle("Warmup", isOn: $set.isWarmup)
-                    Picker("RPE", selection: $set.rpe) {
-                        Text("Unrated").tag(Double?.none)
-                        ForEach(1...10, id: \.self) { Text("\($0)").tag(Optional(Double($0))) }
+                    NOOPChoice("RPE", selection: $set.rpe, options: [nil] + (1...10).map { Optional(Double($0)) }) {
+                        $0?.formatted() ?? "Unrated"
                     }
                     TextField("Set note", text: $set.note, axis: .vertical).lineLimit(2...6)
                     Button("Delete set", role: .destructive) { confirm = true }

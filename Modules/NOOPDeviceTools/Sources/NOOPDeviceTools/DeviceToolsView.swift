@@ -109,8 +109,9 @@ struct ToolActionStyle: ButtonStyle {
                     if tools.policy.powerSaving {
                         Toggle("Hourly at any charge", isOn: $tools.policy.hourly)
                         if !tools.policy.hourly {
-                            Picker("Low battery", selection: $tools.policy.threshold) {
-                                ForEach(Array(stride(from: 10, through: 35, by: 5)), id: \.self) { Text("\($0)%").tag($0) }
+                            NOOPChoice("Low battery", selection: $tools.policy.threshold,
+                                       options: Array(stride(from: 10, through: 35, by: 5))) {
+                                "\($0)%"
                             }
                         }
                     }

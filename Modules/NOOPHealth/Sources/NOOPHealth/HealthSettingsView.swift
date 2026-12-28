@@ -257,11 +257,9 @@ private struct ReadingList: View {
         List {
             if bridge.running && !bridge.options.reads.isEmpty {
                 if bridge.options.reviewsHistory {
-                    Picker("Day", selection: $daysAgo) {
-                        ForEach(0..<14, id: \.self) { offset in
-                            Text(bridge.clock.shifted(bridge.clock.start(of: bridge.now()), by: -offset),
-                                 format: .dateTime.weekday().month().day()).tag(offset)
-                        }
+                    NOOPChoice("Day", selection: $daysAgo, options: Array(0..<14)) { offset in
+                        bridge.clock.shifted(bridge.clock.start(of: bridge.now()), by: -offset)
+                            .formatted(.dateTime.weekday().month().day())
                     }
                 }
                 if let issue = bridge.readProblem ?? bridge.reviewProblem {

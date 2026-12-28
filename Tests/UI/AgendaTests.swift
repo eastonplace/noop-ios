@@ -291,9 +291,14 @@ final class AgendaTests: XCTestCase {
         let resting = app.cells.containing(.any, identifier: "customize.restingHR").firstMatch
         XCTAssertTrue(hrv.exists && resting.exists, app.debugDescription)
         XCTAssertGreaterThan(resting.frame.minY, hrv.frame.minY)
+        let firstPosition = hrv.frame.minY
+        // Drop inside the top row after its insertion gap has settled. A fast
+        // flick to the section boundary can cancel a UIKit reorder on release.
         resting.coordinate(withNormalizedOffset: .init(dx: 0.94, dy: 0.5))
-            .press(forDuration: 0.5, thenDragTo: hrv.coordinate(withNormalizedOffset: .init(dx: 0.94, dy: 0.2)))
+            .press(forDuration: 0.5, thenDragTo: hrv.coordinate(withNormalizedOffset: .init(dx: 0.94, dy: 0.35)),
+                   withVelocity: .slow, thenHoldForDuration: 0.35)
         XCTAssertLessThan(resting.frame.minY, hrv.frame.minY)
+        XCTAssertEqual(resting.frame.minY, firstPosition, accuracy: 2)
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         app.terminate()

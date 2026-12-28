@@ -225,14 +225,9 @@
                     Section {
                         TextField("Question", text: $title, axis: .vertical)
                         if duplicate { Text("That question already exists.").foregroundStyle(Ink.accent) }
-                        Picker("Group", selection: $section) {
-                            ForEach(Group.allCases, id: \.self) { value in
-                                Text(value.rawValue).tag(value)
-                            }
-                        }
-                        Picker("Answer", selection: $numeric) {
-                            Text("Yes or no").tag(false)
-                            Text("Amount").tag(true)
+                        NOOPChoice("Group", selection: $section, options: Group.allCases) { $0.rawValue }
+                        NOOPChoice("Answer", selection: $numeric, options: [false, true]) {
+                            $0 ? "Amount" : "Yes or no"
                         }
                         if numeric { TextField("Unit, for example mg", text: $unit) }
                         Toggle("Show on daily check-in", isOn: $visible)

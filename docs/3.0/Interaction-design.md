@@ -37,6 +37,18 @@ Follow [Apple’s motion guidance](https://developer.apple.com/design/human-inte
 
 The tab bar keeps both symbol and text weights ready. Selection changes their visibility and exposes a single accessible button per tab. This preserves the lighter inactive labels while avoiding repeated symbol and text layout on every change. Compare rapid taps, keyboard focus and the selected trait after a date change. Measure the whole trip with the [same-history tests](Qualification.md#same-history-measurements).
 
+### Refresh and transfers
+
+On iOS 18 and later, pull down on a day or history screen to draw the ring. One light tap marks 72 points of visible pull. Dragging back before release cancels the request. Momentum alone cannot trigger one. iOS 17 uses native refresh. Keep the rebound under the scroll view’s control so a slow transfer never pins the scores lower on the page.
+
+The small ring in the header means a read or transfer is in progress. It does not estimate how much history is left. Look for a steady battery percentage during a manual sync. Tap through to see how many blocks have actually been saved. A brief local check under 150 ms should not flash the header. Reduce Motion keeps the active arc still. Test a reversed pull, two quick pulls, changing tabs during sync, locking the screen and returning.
+
+### Choices and readings
+
+Trends uses the same drawings in the measure list and comparison picker. Heart rate keeps its range choices beside the chart. Longer choices open a dark list with the current value marked. An action that opens another screen runs after dismissal. Preserve explicit confirmation for destructive actions, along with the system share sheet and date controls.
+
+An upgraded day can have recorded heart rate without an hourly report or daily Stress score. Derive hours on demand for the selected day, in the recorded time zone. Never insert an hourly estimate into the daily series or modify a preserved score. Verify the chart, its spoken time and the empty state on the same history. A live value can paint before storage completes. Start periodic analysis after the corresponding batch is saved.
+
 ## Surfaces outside the app
 
 Open the widget and Live Activity previews from Settings to inspect the same views with synthetic readings. The examples are fixed snapshots. The controls in a preview never start a workout, publish a reading, write a permission or request a system authorization.

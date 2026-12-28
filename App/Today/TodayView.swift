@@ -74,7 +74,7 @@ struct TodayView: View {
             .padding(.horizontal, 16).padding(.bottom, 28)
         }
         .customScroll()
-        .refreshable { await hub.refresh() }
+        .pullToUpdate(.today)
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityIdentifier("today.screen")
     }
@@ -88,7 +88,7 @@ struct DayLoading: View {
                 Task { await hub.reload() }
             }
         } else {
-            ProgressView().accessibilityLabel("Loading day").frame(maxWidth: .infinity, minHeight: 150)
+            ReadProgress("Loading day", showsTitle: false).frame(maxWidth: .infinity, minHeight: 150)
         }
     }
 }
@@ -114,30 +114,23 @@ private struct SyncLink: View {
         let wrist = hub.wrist
         let failed = hub.historyEnabled && !wrist.busy && wrist.syncIssue != nil
         let silent = wrist.signalIssue != nil
-        if !wrist.connected || failed || silent || hub.manualSync != nil {
+        if !wrist.connected || failed || silent {
             Button { hub.panel = .device } label: {
                 HStack(spacing: 6) {
-                    if let transfer = hub.manualSync {
-                        ProgressView().controlSize(.small).accessibilityHidden(true)
-                        Text("Syncing WHOOP")
-                        Spacer(minLength: 2)
-                        Text(transfer.progress).monospacedDigit()
-                    } else {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(!wrist.connected ? wrist.state : failed ? "Sync interrupted" : "No recent heart rate")
-                            if silent && !failed {
-                                Text("Check strap fit and connection")
-                            } else if let date = wrist.syncAt ?? last, date <= Date() {
-                                if wrist.syncAt != nil { Text("Last sync \(date, style: .relative) ago") }
-                                else { Text("Last reading \(date, style: .relative) ago") }
-                            }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(!wrist.connected ? wrist.state : failed ? "Sync interrupted" : "No recent heart rate")
+                        if silent && !failed {
+                            Text("Check strap fit and connection")
+                        } else if let date = wrist.syncAt ?? last, date <= Date() {
+                            if wrist.syncAt != nil { Text("Last sync \(date, style: .relative) ago") }
+                            else { Text("Last reading \(date, style: .relative) ago") }
                         }
-                        Spacer(minLength: 2)
-                        if wrist.connected { Text("Review") }
                     }
+                    Spacer(minLength: 2)
+                    if wrist.connected { Text("Review") }
                     Chev()
                 }.font(.footnote.weight(.medium))
-                    .foregroundStyle(hub.manualSync == nil ? Palette.orange : Palette.ink)
+                    .foregroundStyle(Palette.orange)
                     .frame(minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("today.sync")
         }
@@ -177,15 +170,13 @@ struct TopReadings: View {
         if !keys.isEmpty {
             FlexibleRow(spacing: type.isAccessibilitySize ? 18 : 32) {
                 ForEach(keys) { key in
-                    let hours = key == .stress ? data.page.report?.stressHistory : nil
-                    let recent = hours?.last
+                    let recent = key == .stress ? hub.dashboard.hourlyStress.last : nil
                     let personal = recent != nil && data.page.report?.usesPersonalStress == true
                     let value = recent?.score ?? data.page.summary?.read(key)
                     let amount = hub.units.value(value, key)
                     let unit = key == .stress ? "/ 3" : key == .steps ? "" : hub.units.unit(key)
                     let label = personal ? "Personal stress" : key.label
-                    let trace = recent == nil ? data.series[key] :
-                        hours.map { SignalSeries($0.map { SignalPoint($0.at, $0.score) }) }
+                    let trace = recent == nil ? data.series[key] : hub.dashboard.hourlySeries
                     let hasTrace = value != nil && (trace?.points.count ?? 0) > 1
                     let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                         : AnyLayout(HStackLayout(spacing: 8))
@@ -196,7 +187,7 @@ struct TopReadings: View {
                                 if !preview { Chev() }
                             }
                             if amount == "—" {
-                                Text(missingValue)
+                                Text(missingValue(for: key))
                                     .font(.subheadline).foregroundStyle(Palette.soft)
                             } else {
                                 HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -216,7 +207,9 @@ struct TopReadings: View {
                                 .frame(minWidth: 34, maxWidth: type >= .xxLarge ? .infinity : 110)
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                    // Reserve the hour line in the live preview even when a
+                    // reorder moves Stress out of the first two positions.
+                    .frame(maxWidth: .infinity, minHeight: preview || key == .stress ? 66 : 50, alignment: .leading)
                     .contentShape(Rectangle())
                     let description = spoken(key, amount: amount, unit: unit, hour: recent?.at)
                     if preview {
@@ -240,12 +233,17 @@ struct TopReadings: View {
         }
     }
 
-    private var missingValue: String {
-        data.page.summary?.fromLegacyStore == true ? "Not saved" : "No reading"
+    private func missingValue(for key: Measure) -> String {
+        if key == .stress {
+            if hub.dashboard.stressFailed { return "Read failed" }
+            if hub.dashboard.needsHourlyStress && hub.dashboard.legacyStress == nil { return "Checking…" }
+            return "Not enough data"
+        }
+        return data.page.summary?.fromLegacyStore == true ? "Not saved" : "No reading"
     }
 
     private func spoken(_ key: Measure, amount: String, unit: String, hour: Date?) -> String {
-        guard amount != "—" else { return missingValue }
+        guard amount != "—" else { return missingValue(for: key) }
         if key == .hrv { return "\(amount) milliseconds" }
         if key == .stress {
             guard let hour else { return "\(amount) out of 3" }
@@ -393,14 +391,20 @@ private struct TodayMetrics: View {
                 }.buttonStyle(.plain).accessibilityLabel("Customize metrics").accessibilityIdentifier("today.customize")
             }
             ForEach(remaining) { metric in
-                let value = data.page.summary?.read(metric)
+                let latest = metric == .stress ? hub.dashboard.hourlyStress.last : nil
+                let value = latest?.score ?? data.page.summary?.read(metric)
+                let zone = data.page.summary?.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? hub.clock.calendar.timeZone
+                let hour = latest.map { $0.at.formatted(Date.FormatStyle(timeZone: zone).hour()) }
+                let title = metric.label + (hour.map { " · " + $0 } ?? "")
                 Button { hub.panel = .measure(metric) } label: {
                     FlexibleRow(spacing: 8) {
-                        Text(metric.label).font(.subheadline)
+                        Text(title).font(.subheadline)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if size < .xxLarge {
                             Group {
-                                if let series = data.series[metric], series.points.count > 1 {
+                                if latest != nil, hub.dashboard.hourlyStress.count > 1 {
+                                    TodayTrace(key: metric, series: hub.dashboard.hourlySeries, intraday: true)
+                                } else if latest == nil, let series = data.series[metric], series.points.count > 1 {
                                     TodayTrace(key: metric, series: series)
                                 } else { Color.clear }
                             }.frame(width: 64, height: 25)
@@ -413,7 +417,7 @@ private struct TodayMetrics: View {
                     }.frame(minHeight: 52).contentShape(Rectangle()).sectionRule(0)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(metric.label), \(value == nil ? "Unavailable" : hub.units.value(value, metric, units: true))")
+                .accessibilityLabel("\(title), \(value == nil ? "Unavailable" : hub.units.value(value, metric, units: true))")
                 .accessibilityIdentifier("today.\(metric.rawValue)")
             }
         }.sectionRule(1)

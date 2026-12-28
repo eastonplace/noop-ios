@@ -170,6 +170,9 @@ extension StrapClient {
                 do {
                     try await self.commit(batch)
                     self.liveInFlight = nil
+                    // A disconnect (including quiesce) retires the link. A new
+                    // connection to the same device cannot inherit its callbacks.
+                    if self.current?.link == run.link { self.onLiveCommit?(first.deviceID) }
                 } catch {
                     if self.current?.link == run.link {
                         self.issue("A live reading couldn’t be saved. Check available iPhone storage.")

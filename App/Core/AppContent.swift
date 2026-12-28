@@ -75,7 +75,8 @@ struct AppContent: View {
                     .onChange(of: hub.preferences.value.units) { _, _ in hub.applyProfile(); hub.refreshSurfaces() }
                     .onChange(of: hub.preferences.value.tiles) { _, _ in Task { await hub.reload() } }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Opening NOOP")
+                ReadProgress("Opening NOOP", showsTitle: false, size: 26)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .alert("NOOP", isPresented: Binding(get: { hub.notice != nil }, set: { if !$0 { hub.notice = nil } })) {
@@ -162,8 +163,43 @@ private struct Shell: View {
         .accessibilityHidden(covered)
         .allowsHitTesting(!covered)
         .background(Palette.canvas.ignoresSafeArea())
+        .background { HourlyStressReader() }
         .tint(Palette.ink)
         .onChange(of: selection) { _, _ in hub.alerts.interacted() }
+    }
+}
+
+/// A legacy day has no hourly payload. Only read that day's indexed samples
+/// if the person is viewing Stress. A live batch can arrive without a new score.
+private struct HourlyStressReader: View {
+    @Environment(Hub.self) private var hub
+    @State private var completed: Request?
+    private struct Request: Equatable {
+        let token: SourceToken
+        let store: ObjectIdentifier
+        let revision: Int
+        let lastBatch: Date?
+    }
+
+    var body: some View {
+        let day = hub.dashboard
+        if day.needsHourlyStress, hub.ready, hub.foreground, !hub.changingSource, !hub.training.isPresented,
+           let session = hub.source, hub.panel == .measure(.stress) ||
+            (hub.panel == nil && hub.tab == .trends && hub.trend == .stress) ||
+            ((hub.panel == nil || hub.panel == .personalize) && hub.tab == .today && hub.preferences.value.tiles.contains(.stress)) {
+            let request = Request(token: session.token, store: ObjectIdentifier(session.store),
+                                  revision: day.revision, lastBatch: day.current ? hub.lastRefresh : nil)
+            Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+                .task(id: request) {
+                    guard !Task.isCancelled, completed != request || day.legacyStress == nil,
+                          hub.source?.token == request.token,
+                          hub.source?.store === session.store, day.revision == request.revision else { return }
+                    await day.readHourlyStress(from: session, options: hub.options)
+                    if !Task.isCancelled, day.legacyStress != nil, day.revision == request.revision {
+                        completed = request
+                    }
+                }
+        }
     }
 }
 
@@ -259,6 +295,10 @@ private struct TabContent: View {
             @Bindable var hub = hub
             TrainView(model: hub.training, date: hub.dashboard.day, onDateChange: { hub.select($0) },
                       onCoach: { hub.panel = .coach }, onBreathe: { hub.panel = .breathe },
+                      onRefresh: {
+                          guard hub.tab == .train, hub.panel == nil, !hub.training.isPresented else { return }
+                          await hub.refresh()
+                      },
                       openDay: $hub.requestedTrainingDay) { day in
                 TrainingLoadLink(day: day)
             }.accessibilityHidden(covered)
