@@ -25,6 +25,20 @@ class PackageWorkflowTests(unittest.TestCase):
         self.assertIn('if: matrix.run == false', self.workflow)
         self.assertIn('if: matrix.run == true', self.workflow)
 
+    def test_module_runners_enable_every_opt_in_benchmark(self):
+        settings = 'Tools/qa/module_benchmarks.sh'
+        local = (ROOT / 'Tools/qa/verify_modules.sh').read_text()
+        for runner in (local, self.workflow):
+            self.assertIn('source ' + settings, runner.split('swift test --package-path', 1)[0])
+        required = set()
+        for fixture in (ROOT / 'Modules').glob('*/Tests/**/*.swift'):
+            required.update(re.findall(
+                r'\.enabled\(\s*if:\s*ProcessInfo\.processInfo\.environment\["(NOOP_[A-Z_]+)"\]\s*==\s*"1"',
+                fixture.read_text()))
+        enabled = set(re.findall(r'^export (NOOP_[A-Z_]+)=1$', (ROOT / settings).read_text(), re.M))
+        self.assertTrue(required)
+        self.assertEqual(required, enabled)
+
     def test_protected_policy_and_tested_source_used_without_write_token(self):
         self.assertIn('git show "$BASE_SHA:Tools/ci/load_plan.py"', self.workflow)
         self.assertIn('python3 -I "$loader"', self.workflow)

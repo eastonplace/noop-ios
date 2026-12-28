@@ -5,8 +5,17 @@ NOOP's own source code and documentation are licensed under the PolyForm
 Noncommercial License 1.0.0 (see LICENSE). That license covers NOOP's original
 work only. The components and prior work below keep their own terms.
 
-Bundled dependencies
---------------------
+iPhone 3.0
+----------
+
+The app uses the system SQLite and zlib libraries. The exercise catalog and
+photographs carried forward from Lift are documented in Modules/NOOPTraining/README.md.
+
+Historical dependencies of earlier versions
+------------------------------------------
+
+The following credits describe earlier distributions. The iPhone 3.0 target
+does not link GRDB.swift or ZIPFoundation.
 
 GRDB.swift — https://github.com/groue/GRDB.swift
   License: MIT

@@ -10,7 +10,7 @@ enum AppChangelog {
     /// MARKETING_VERSION) instead of a third hand-maintained copy that drifted; the literal is only the
     /// fallback outside an app bundle. Add the matching entry to `releases` when the version changes.
     static let currentVersion: String =
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0.4"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.0.0"
 
     struct Release: Identifiable {
         let version: String
@@ -48,6 +48,17 @@ enum AppChangelog {
 
     /// Newest first. This fork's releases come first; add one for every version bump (see AGENTS.md).
     static let releases: [Release] = [
+        .fork("3.0.0", "NOOP for iPhone", "December 2026", [
+            Feature("sunrise.fill", .accent, "Today at a glance", "Choose the two readings that sit below your scores."),
+            Feature("figure.run", .strain, "Plan your training", "Compare 7-day and 42-day load alongside your schedule."),
+            Feature("map", .accent, "Review your runs", "See your route, splits and time in each heart rate zone."),
+            Feature("arrow.up.right", .accent, "Share new runs", "Opt in to send your recorded runs to Strava."),
+            Feature("moon.stars.fill", .sleep, "Explore your night", "Inspect sleep stages and adjust your wake alarms."),
+            Feature("bell.badge.fill", .heart, "Choose your alerts", "Pick the moments you want to hear about."),
+            Feature("rectangle.3.group", .accent, "Preview your widgets", "Try sample layouts before sharing any readings."),
+            Feature("battery.75percent", .accent, "Track WHOOP battery", "See seven days of readings and compare daily use."),
+            Feature("chart.xyaxis.line", .hrv, "Compare trends", "Explore fitness age and VO₂ max on the same timeline."),
+        ]),
         .fork("2.0.4", "Steadier WHOOP updates", "October 2026", [
             Feature("arrow.triangle.2.circlepath", .accent, "WHOOP history catch-up", "Keeps pending history scheduled between syncs."),
             Feature("battery.75percent", .accent, "Automatic battery updates", "Fresh WHOOP 4 battery events reach your readout."),

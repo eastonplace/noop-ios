@@ -116,7 +116,7 @@ jobs:
           folder=Packages
           if [[ -d Modules ]]; then
             folder=Modules
-            export NOOP_OPEN_TIMING=1 NOOP_IMPORT_BENCHMARK=1 NOOP_SIGNAL_BENCHMARK=1
+            source Tools/qa/module_benchmarks.sh
           fi
           test -f "$folder/$PACKAGE_NAME/Package.swift"
           swift test --package-path "$folder/$PACKAGE_NAME" 2>&1 | tee "$RUNNER_TEMP/noop-package-tests.txt"

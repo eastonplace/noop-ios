@@ -1,23 +1,22 @@
 # Changelog
 
-All notable changes to NOOP. NOOP is an independent, experimental project — not the WHOOP app, and
-not affiliated with WHOOP. It reads a strap you own, on your own device, fully offline. Dates are
-approximate; downloads are on the [Releases](https://github.com/NoopApp/noop/releases) page.
+NOOP is an independent iPhone project for a WHOOP strap you own. It calculates fitness
+estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
+products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
-## What to expect
+## 3.0.0
 
-- **Independent, and experimental.** Treat NOOP as a capable work-in-progress rather than a finished
-  product.
-- **WHOOP 4.0 is the supported path.** It is tested and works end to end. WHOOP 5.0/MG is newer: live
-  heart rate works today, but deeper metrics (recovery, strain, sleep) for 5/MG are still being
-  figured out. NOOP always tells you what's live versus still building.
-- **Your scores build over a few nights.** Live heart rate is instant; recovery, strain and sleep
-  sharpen as NOOP learns your baseline. Import your WHOOP export to backfill your history instantly.
-- **Everything stays on your device.** No account, no cloud, no sync.
+Development candidate, build 259. Keep 2.0.4 history and saved scores. Hardware qualification is still open.
 
----
-
-## This app's releases
+- **Today at a glance.** See your three scores, two chosen readings and the workouts you planned. Tap a reading to explore it. Drag readings in Customize Today to change their order.
+- **Plan your training.** Schedule multiple named sessions or routines per day. Compare 7-day and 42-day load alongside the plan. Explore six weeks of effort and try a different strain for tomorrow. Find Journal and Coach in context.
+- **Review your runs.** Tap the route for a full map. Review pace by mile or kilometer when GPS coverage permits. Scrub the zone bar during a workout or afterward to see time, share and the matching heart rate trace.
+- **Share new runs.** Connect your own Strava account and opt in to sending future NOOP runs. GPS and heart rate are separate choices. NOOP requests Only Me by default. Verify visibility in Strava.
+- **Explore your night.** See how much you slept against your need, inspect stages, review possible naps and adjust your wake alarms. Edits preserve prior scores.
+- **Choose your alerts.** Opt into daily targets, wind-down and workout summaries. Control live heart rate, workout details and widgets separately.
+- **Preview your widgets.** Try Home Screen, Lock Screen and Live Activity layouts with samples. Real readings stay private until you opt in.
+- **Track WHOOP battery.** Review a week of readings and compare discharge across complete days. Background sync responds to connection and transfer events. iOS controls scheduling.
+- **Compare trends.** Read daily Recovery bands at a glance. Compare measurements on the same day or one day apart. Review next-day Recovery by sport. Trace fitness age and VO₂ max together over 90 days and see your usual VO₂ max range.
 
 ## 2.0.4
 

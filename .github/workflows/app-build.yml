@@ -237,6 +237,7 @@ jobs:
             xcodebuild -scheme NOOPiOS -configuration Release -destination 'generic/platform=iOS' \
               -derivedDataPath "$RUNNER_TEMP/noop-release" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
               build 2>&1 | tee qa-artifacts/release-build.txt
+            python3 Tools/qa/verify_v3.py release "$RUNNER_TEMP/noop-release/Build/Products/Release-iphoneos/NOOP.app"
             exit 0
           fi
           for regression in test_ble_clock_alarm_isolation deep_data_confirmed_queue_harness test_ble_data_range_integrity test_ble_response_diagnostics test_ble_connection_result_ownership pending_intents_lifecycle_harness widget_published_assignment_harness test_debug_diagnostic_family smart_alarm_backup_ownership_harness; do

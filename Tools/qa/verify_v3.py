@@ -41,7 +41,10 @@ def sources(root):
         test_counts(root / folder)
     app = targets["NOOPiOS"]
     widget = targets["NOOPiOSWidgets"]
-    require(project["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1", "iPhone target required")
+    require(project["settings"]["base"]["TARGETED_DEVICE_FAMILY"] == "1", "iPhone project required")
+    for name, target in targets.items():
+        require(target["settings"]["base"].get("TARGETED_DEVICE_FAMILY") == "1",
+                f"{name} must override the generated universal device family")
     require({d.get("package") for d in app["dependencies"] if "package" in d} == set(expected),
             "App dependency inventory changed")
     require({"target": "NOOPiOSWidgets"} in app["dependencies"], "Missing embedded extension")
@@ -73,6 +76,20 @@ def sources(root):
                                                ".db-shm", ".xcappdata", ".mobileprovision", ".p12")),
                     "Private artifact in source: " + path)
     subprocess.run([sys.executable, "Verification/Tools/guard.py"], cwd=root, check=True)
+
+
+def release_bundle(bundle):
+    """Read the generated products, including Xcode's final device selection."""
+    version = None
+    for target, suffix in ((bundle, ""), (bundle / "PlugIns/NOOPWidgets.appex", ".widgets")):
+        info = plistlib.loads((target / "Info.plist").read_bytes())
+        require(info.get("CFBundleIdentifier") == "com.eastonplace.noop" + suffix,
+                f"Wrong product at {target.name}")
+        require(info.get("UIDeviceFamily") == [1], f"{target.name} must support iPhone only")
+        require(info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"], "Expected an iOS device build")
+        current = (info["CFBundleShortVersionString"], info["CFBundleVersion"])
+        require(version is None or version == current, "App and widget releases differ")
+        version = current
 
 
 def package_results(text, testing, xctest):
@@ -112,6 +129,8 @@ def result_bundle(plan, kind, summary, tree):
 def main(args):
     if args == ["sources"]:
         sources(ROOT)
+    elif len(args) == 2 and args[0] == "release":
+        release_bundle(Path(args[1]))
     elif len(args) == 3 and args[0] == "package":
         require(args[1] in policy.V3_MODULES, "Unreviewed package")
         folder = ROOT / "Modules" / args[1] / "Tests" / (args[1] + "Tests")
@@ -125,7 +144,7 @@ def main(args):
                                                        kind, "--path", args[2]]))
         result_bundle(plan, args[0], read("summary"), read("tests"))
     else:
-        raise ValueError("Use sources, package NAME LOG or native/ui PLAN RESULT")
+        raise ValueError("Use sources, release NOOP.app, package NAME LOG or native/ui PLAN RESULT")
     print("Verified 3.0", args[0])
 
 

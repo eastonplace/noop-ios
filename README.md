@@ -1,114 +1,58 @@
 <p align="center">
-  <img src="docs/assets/logo-v3.png" alt="NOOP logo" width="76">
+  <img src="App/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png" alt="NOOP" width="88">
 </p>
 
-<h1 align="center">NOOP</h1>
+# NOOP 3.0 for iPhone
 
-<p align="center"><strong>Your strap. Your data. Your iPhone.</strong></p>
+NOOP reads supported WHOOP signals over Bluetooth, stores history on the iPhone, and calculates daily metrics locally. Local features work without a WHOOP cloud account. The app is independent of WHOOP. Its scores are estimates and have no clinical validation.
 
-<p align="center">
-  <img alt="Platform: iOS 17+" src="https://img.shields.io/badge/platform-iOS%2017%2B-E8B84B?style=flat-square">
-  <img alt="Local-first" src="https://img.shields.io/badge/local--first-E8B84B?style=flat-square">
-  <img alt="Account free" src="https://img.shields.io/badge/account--free-C8902F?style=flat-square">
-  <img alt="Swift" src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white">
-</p>
+**Development build 259** uses [2.0.4 build 256](https://github.com/eastonplace/noop-ios/commit/7130e7705c1ad68a9ec5f17ff04bc76e8bc906bf) for compatibility and compares iPhone features with [RyanBR’s NOOP](https://github.com/ryanbr/noop/commit/2a1de7609843b095505274ad6fc811757210be80). See the [implementation comparison and remaining device checks](docs/3.0/Current-parity.md). The app targets iPhone only, starting at iOS 17.
 
-NOOP is an independent iPhone app for reading supported WHOOP data over Bluetooth, storing it locally, and calculating health and workout metrics on-device. Local features do not require a WHOOP cloud account.
+## Around the app
 
-> NOOP is an independent interoperability project. It is not affiliated with WHOOP. It is not a medical device, and derived metrics are estimates rather than clinical measurements.
-
-## Why this project matters
-
-NOOP is a systems-heavy product. It combines a high-frequency Bluetooth connection with a privacy-first data model and a native iPhone experience.
-
-- **Protocol compatibility:** model identification, protocol-family validation, bounded strap-clock recovery, raw-frame protections, retries, and timeout diagnostics.
-- **On-device product behavior:** workout BPM and zones, Lock Screen and Dynamic Island updates, WidgetKit, Live Activities, HealthKit input, and local persistence.
-- **Reliable data repair:** missed-sleep recovery, collision-safe workout backfill, resumable history migrations, and user-corrected sleep that survives later synchronization.
-- **Trust in the data:** missing coverage stays missing, unsupported values stay unknown, and imported or user-owned values are not silently overwritten.
-
-## Product surface
-
-| Surface | What it does |
+| Tab | Start here |
 | --- | --- |
-| Live workouts | Shows heart rate, zones, elapsed time, and workout state from accepted samples. |
-| Sleep history | Loads canonical history, supports missed-sleep recovery, and preserves corrections. |
-| Recovery metrics | Calculates bounded, traceable metrics from recorded data. |
-| Widgets and Live Activities | Publishes useful state without blocking the interactive UI path. |
-| Privacy controls | Keeps biometric data local and supports export and deletion workflows. |
+| Today | Review Recovery, Sleep and Strain, inspect readings, open a planned workout or review a completed activity. The first two measurements in Customize Today stay near your scores. |
+| Train | Schedule a specific workout or a routine, record a run, start a Quick Lift or resume a session. A plan can stay on its local day or use a specific time. |
+| Sleep | Compare time asleep with need, inspect stages, edit times, review naps and plan for tonight. |
+| Trends | Compare two metrics on matching days, explore periods from one week to a year and open the recorded day. |
 
-## Architecture
+Coach and Journal open in context. Opt in separately to notifications, Live Activities, widget details and Apple Health. Lock Screen updates depend on iOS and fresh strap readings. [Strava](docs/3.0/Strava.md) is optional and uses an athlete’s own registration. Only new, eligible run recordings can enter the automatic queue. GPS and heart rate start off. Check visibility on the actual account before relying on it.
 
-~~~text
-WHOOP strap / HealthKit
-          |
-          v
-Bounded sample ingestion
-          |
-          +--> immediate workout state
-          +--> incremental metrics
-          +--> local persistence
-          +--> Live Activity updates
-          +--> throttled widget publication
-          |
-          v
-SwiftUI views and historical projections
-~~~
+## Open an isolated preview
 
-The code is organized around a shared domain layer and separate iPhone and WidgetKit targets.
+Install Xcode with an iPhone simulator runtime and XcodeGen. The build uses Swift 6, complete concurrency checking and local Swift packages. Run from the repository root.
 
-- <code>Strand/</code> contains shared application code.
-- <code>StrandiOS/</code> contains the iPhone entry point and iOS integrations.
-- <code>StrandiOSWidgets/</code> contains widgets and Live Activities.
-- <code>StrandiOSShared/</code> contains shared app and extension models.
-- <code>Packages/</code> contains reusable protocol, storage, analytics, import, and design packages.
-- <code>StrandiOSTests/</code> contains iOS tests.
-
-## Status
-
-The current release line is an **iOS 2.1 release candidate**. Automated and simulator qualification is recorded. Physical WHOOP/iPhone behavior and assistive-technology release gates remain open.
-
-See the [iOS 2.1 release notes](docs/releases/NOOP_IOS_2_1.md) for the exact scope and remaining gates.
-
-## Build from source
-
-Requirements:
-
-- macOS with Xcode
-- XcodeGen
-- iOS 17 or later simulator or device
-
-~~~bash
-brew install xcodegen
+```sh
 xcodegen generate
+xcodebuild -project Strand.xcodeproj -scheme NOOPiOS -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
 
-xcodebuild \
-  -scheme NOOPiOS \
-  -configuration Debug \
-  -destination 'generic/platform=iOS Simulator' \
-  CODE_SIGNING_ALLOWED=NO \
-  CODE_SIGNING_REQUIRED=NO \
-  build
-~~~
+Open `Strand.xcodeproj` in Xcode, select **NOOPiOS** and a disposable iPhone simulator. Add `--demo-seed --noop-qa --demo-state planned --demo-reset` to the Run arguments on the first preview. Remove `--demo-reset` before subsequent launches to retain edits. Other examples include `empty`, `onboarding`, `offline`, `nap`, `signals`, `motion` and `power`. These fixtures compile only for the simulator.
 
-Run the iOS test suite on an installed simulator:
+## Development and verification
 
-~~~bash
-xcodebuild \
-  -scheme NOOPiOS \
-  -configuration Debug \
-  -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
-  CODE_SIGNING_ALLOWED=NO \
-  CODE_SIGNING_REQUIRED=NO \
-  test
-~~~
+Edit [project.yml](project.yml) to change targets, capabilities or the version. `App/` owns the iPhone screens, permissions and lifecycle. `Modules/` contains [13 focused Swift packages](docs/3.0/Plan.md). `Shared/` contains the app and extension models and rendering. `Extension/` owns WidgetKit and ActivityKit registration. The prior version history lives in [AppChangelog.swift](Strand/System/AppChangelog.swift).
 
-<code>project.yml</code> is the XcodeGen source of truth. Do not commit real health exports, personal captures, databases, signing credentials, API keys, or generated build products.
+Run a focused check while editing, then use an isolated simulator for the [complete local verification](Tools/ci/Module-transition.md). It checks the committed revision, including source safeguards, module tests, the unsigned iOS Release build, native tests and UI journeys. The full run requires Python 3.10 or newer and PyYAML 6.0.3.
 
-## Read more
+```sh
+swift test -j 2 --package-path Modules/NOOPLogic -Xswiftc -warnings-as-errors
+python3 -B -m unittest discover -s Verification/Tools
+xcrun simctl list devices available
+# Set this to a disposable test iPhone simulator.
+export NOOP_SIMULATOR_UDID='<simulator UDID>'
+bash Tools/qa/run_integration_verification.sh
+```
 
-- [Protocol notes](docs/PROTOCOL.md)
-- [Privacy and security](docs/PRIVACY_SECURITY.md)
-- [iOS notes](docs/IOS.md)
-- [Performance roadmap](docs/PERFORMANCE_STABILIZATION_PLAN.md)
-- [Backend compatibility sync](docs/RYANBR_9_1_BACKEND_SYNC.md)
-- [License](LICENSE)
+Preserve the signed app identity, app group and existing data when qualifying an upgrade. Keep real health records, captures, credentials, exports, generated projects and build products out of Git. An unresolved privacy operation can prevent reopening the original library. Follow the [interrupted cleanup procedure](docs/3.0/Interrupted-cleanup.md) before attempting recovery.
+
+## Reference
+
+- [Release checks, benchmarks and on-device acceptance](docs/3.0/Qualification.md)
+- [Interface decisions](docs/3.0/Interaction-design.md) and [Shortcuts](docs/3.0/Shortcuts.md)
+- [Bluetooth and measured workloads](Modules/NOOPBluetooth/README.md) and [scoring comparisons](Modules/NOOPMetrics/Verification/PAIRED.md)
+- [License](LICENSE), [notices](NOTICE) and [attribution](ATTRIBUTION.md)
+
+Easton Place leads this iPhone fork. Background formulas build on [my-whoop](https://github.com/johnmiddleton12/my-whoop), [goose](https://github.com/b-nnett/goose) and [NoopApp/noop](https://github.com/NoopApp/noop).
