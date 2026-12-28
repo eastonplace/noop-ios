@@ -18,14 +18,8 @@ struct Scores: View {
     private let metrics = [Measure.sleep, .recovery, .strain]
     let target: Double?
 
-    private var direction: Int {
-        #if targetEnvironment(simulator)
-        if hub.launch.demo {
-            if ProcessInfo.processInfo.arguments.contains("--focus-scores") { return 2 }
-            if ProcessInfo.processInfo.arguments.contains("--nested-scores") { return 3 }
-        }
-        #endif
-        return 1
+    private func color(_ key: Measure) -> Color {
+        key == .sleep ? .white : key.color(for: score(key))
     }
 
     private func score(_ key: Measure) -> Double? {
@@ -44,48 +38,6 @@ struct Scores: View {
                             caption(key, centered: false)
                             Spacer()
                             Chev()
-                        }
-                    }
-                }
-            }
-        } else if direction == 3 {
-            HStack(spacing: 22) {
-                ZStack {
-                    ForEach(Array(metrics.enumerated()), id: \.offset) { index, key in
-                        let value = score(key)
-                        Arc(value: value, metric: key, color: key.color(for: value), width: 11)
-                            .padding(CGFloat(index) * 16)
-                    }
-                }.frame(width: 144, height: 144).accessibilityHidden(true)
-                VStack(spacing: 0) {
-                    ForEach(metrics) { key in
-                        action(key) {
-                            HStack {
-                                Circle().fill(key.color(for: score(key))).frame(width: 8)
-                                caption(key, centered: false)
-                                Spacer(minLength: 2)
-                                Text(hub.units.value(score(key), key)).numeric(26).lineLimit(1).minimumScaleFactor(0.7)
-                            }.frame(minHeight: 54)
-                        }
-                    }
-                }
-            }
-        } else if direction == 2 {
-            HStack(spacing: 24) {
-                action(.recovery) {
-                    VStack(spacing: 5) {
-                        ring(.recovery).frame(width: 137)
-                        caption(.recovery)
-                    }
-                }
-                VStack(spacing: 10) {
-                    ForEach([Measure.sleep, .strain]) { key in
-                        action(key) {
-                            HStack(spacing: 12) {
-                                ring(key).frame(width: 72)
-                                caption(key, centered: false)
-                                Spacer(minLength: 0)
-                            }
                         }
                     }
                 }
@@ -112,28 +64,31 @@ struct Scores: View {
 
     private func caption(_ key: Measure, centered: Bool = true) -> some View {
         VStack(alignment: centered ? .center : .leading, spacing: 3) {
-            Text(key.label).font(.subheadline.weight(.semibold))
+            HStack(spacing: 5) {
+                Image(systemName: key == .sleep ? "moon.fill" : key == .strain ? "bolt.fill" : "heart.fill")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(color(key))
+                    .accessibilityHidden(true)
+                Text(key.label).font(.subheadline.weight(.medium))
+            }
             Text(detail(key, score(key))).font(.footnote).monospacedDigit().foregroundStyle(Palette.soft)
         }.lineLimit(type.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
     }
 
     private func ring(_ key: Measure) -> some View {
         let value = score(key)
-        let tint = key.color(for: value)
+        let tint = color(key)
         return Color.clear.aspectRatio(1, contentMode: .fit).overlay {
             GeometryReader { geometry in
                 let size = geometry.size.width
                 ZStack {
                     Arc(value: value, metric: key, color: tint, width: size * 0.068)
-                    VStack(spacing: size * 0.022) {
-                        Image(systemName: key == .sleep ? "moon.fill" : key == .strain ? "bolt.fill" : "heart.fill")
-                            .foregroundStyle(tint).font(.system(size: size * 0.125, weight: .medium))
-                        Text(hub.units.value(value, key))
-                            .font(.system(size: size * (key == .strain && !hub.units.strain100 ? 0.265 : 0.32),
-                                          weight: .semibold, design: .rounded))
-                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
-                            .foregroundStyle(value == nil ? Palette.soft : .white)
-                    }.padding(.horizontal, size * 0.10)
+                    Text(hub.units.value(value, key))
+                        .font(.system(size: size * (key == .strain && !hub.units.strain100 ? 0.265 : 0.32),
+                                      weight: .regular, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
+                        .foregroundStyle(value == nil ? Palette.soft : .white)
+                        .padding(.horizontal, size * 0.10)
                 }
             }
         }
@@ -173,7 +128,7 @@ private struct Arc: View {
                             style: StrokeStyle(lineWidth: width, dash: value == nil ? [3, 6] : []))
             if progress > 0 {
                 Circle().trim(from: 0, to: progress)
-                    .stroke(AngularGradient(colors: [color.opacity(0.54), color, color],
+                    .stroke(AngularGradient(colors: [color.opacity(metric == .sleep ? 1 : 0.54), color, color],
                                             center: .center, startAngle: .zero, endAngle: .degrees(360 * progress)),
                             style: StrokeStyle(lineWidth: width, lineCap: .round))
                     .rotationEffect(.degrees(-90))
