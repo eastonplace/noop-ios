@@ -24,7 +24,9 @@ struct DayHeader: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(tab.name), \(date)")
+            .accessibilityValue(dateProgress)
             .accessibilityHint("Choose a day")
+            .accessibilityAction(named: "Refresh") { Task { await hub.refresh() } }
             .accessibilityIdentifier("\(tab.rawValue).dateButton")
             .accessibilityAdjustableAction { direction in
                 hub.select(hub.clock.shifted(day, by: direction == .increment ? 1 : -1))
@@ -36,7 +38,7 @@ struct DayHeader: View {
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("Share trends").accessibilityIdentifier("trends.share")
             } else {
-                BatteryStatus()
+                BatteryStatus(tab: tab)
             }
             ProfileButton()
         }
@@ -70,10 +72,28 @@ struct DayHeader: View {
         Text(tab.name).font(.title.weight(.medium)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
     }
 
+    private var showsDateProgress: Bool {
+        tab == .trends || (!hub.wrist.paired && hub.wrist.battery == nil)
+    }
+
+    private var dateProgress: String {
+        guard showsDateProgress else { return "" }
+        if let sync = hub.manualSync { return sync.progress }
+        return hub.refreshing ? "Refreshing readings" : ""
+    }
+
     private func stamp(_ date: String) -> some View {
         HStack(spacing: 4) {
             Text(date).font(.caption.weight(.medium))
-            Image(systemName: "chevron.down").font(.caption2.weight(.medium))
+            let arrow = Image(systemName: "chevron.down").font(.caption2.weight(.medium))
+            if showsDateProgress {
+                SyncIndicator(active: hub.tab == tab && hub.panel == nil && !hub.training.isPresented &&
+                              (hub.refreshing || hub.manualSync != nil), size: 12) {
+                    arrow.frame(width: 14)
+                }
+            } else {
+                arrow
+            }
         }.foregroundStyle(hub.dashboard.current ? Palette.soft : Palette.ink)
     }
 }
@@ -129,6 +149,7 @@ struct FreshBattery<Content: View>: View {
 
 private struct BatteryStatus: View {
     @Environment(Hub.self) private var hub
+    let tab: SectionTab
     var body: some View {
         FreshBattery(wrist: hub.wrist) { level in
             status(hub.wrist, value: level)
@@ -137,18 +158,29 @@ private struct BatteryStatus: View {
 
     private func status(_ wrist: Wrist, value: Int?) -> some View {
         let available = wrist.connected
+        let working = (wrist.busy || hub.manualSync != nil || hub.refreshing) &&
+            hub.tab == tab && hub.panel == nil && !hub.training.isPresented
         return Button { hub.panel = .device } label: {
             HStack(spacing: 5) {
+                if value != nil || wrist.paired {
+                    SyncIndicator(active: working) {
+                        if let value {
+                            ChargeLevel(level: value).frame(width: 23, height: 11)
+                                .foregroundStyle(available ? (value <= 15 ? Palette.orange : Palette.ink) : Palette.soft)
+                        } else {
+                            Circle().fill(available ? Palette.soft : Palette.orange).frame(width: 6, height: 6)
+                        }
+                    }.frame(width: 23, height: 18)
+                }
                 if let value {
-                    ChargeLevel(level: value).frame(width: 23, height: 11)
-                        .foregroundStyle(available ? (value <= 15 ? Palette.orange : Palette.ink) : Palette.soft)
                     Text("\(value)%").font(.caption.weight(.medium)).monospacedDigit()
                 } else {
                     Text(wrist.paired ? "WHOOP" : "Pair").font(.caption.weight(.medium))
                         .foregroundStyle(available ? Palette.ink : Palette.soft)
                 }
-                if wrist.busy { ProgressView().controlSize(.mini) }
-                else if !available && wrist.paired { Circle().fill(Palette.orange).frame(width: 6, height: 6) }
+                if !available && wrist.paired && value != nil {
+                    Circle().fill(Palette.orange).frame(width: 6, height: 6)
+                }
             }
             .padding(.horizontal, 6).frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
@@ -156,6 +188,8 @@ private struct BatteryStatus: View {
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel("WHOOP, \(wrist.state)" + (value.map { ", battery \($0) percent" } ?? ""))
+        .accessibilityValue(hub.manualSync?.progress ?? (hub.refreshing ? "Refreshing readings" : ""))
+        .accessibilityHint("Opens device and sync details")
         .accessibilityIdentifier("app.battery")
     }
 }

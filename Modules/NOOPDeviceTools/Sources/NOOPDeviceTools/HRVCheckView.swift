@@ -111,8 +111,8 @@ import NOOPLogic
                             Text("\(row.rmssd.formatted(.number.precision(.fractionLength(1)))) ms")
                                 .font(.body.weight(.medium)).monospacedDigit()
                         }.accessibilityElement(children: .combine)
-                        Menu {
-                            Button("Delete check", role: .destructive) { removing = row }
+                        NOOPMenu("Check options") {
+                            NOOPOption("Delete check", role: .destructive) { removing = row }
                         } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
                             .accessibilityLabel("Check options")
                             .accessibilityValue(Text(row.date, format: stamp))

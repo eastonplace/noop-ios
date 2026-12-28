@@ -1,4 +1,5 @@
 import SwiftUI
+import NOOPLogic
 import NOOPPipeline
 import NOOPStorage
 
@@ -17,20 +18,21 @@ struct StrapTapPicker: View {
     var body: some View {
         let token = hub.source?.token
         Section {
-            Picker("Double tap", selection: Binding(get: { selected }, set: { value in
+            NOOPChoice("Double tap", selection: Binding(get: { selected }, set: { value in
                 guard let token, token == hub.source?.token else { return }
                 switch value {
                 case .moment, .buzz: confirmation = Confirmation(source: token, action: value)
                 case .off, .breathe, .sync: choose(value, for: token)
                 }
-            })) {
-                Text("Off").tag(StrapTapAction.off)
-                Text("Buzz back").tag(StrapTapAction.buzz)
-                if hub.historyEnabled { Text("Sync WHOOP").tag(StrapTapAction.sync) }
-                Text("Open Breathe").tag(StrapTapAction.breathe)
-                Text("Mark a moment").tag(StrapTapAction.moment)
+            }), options: [StrapTapAction.off, .buzz, .sync, .breathe, .moment].filter { $0 != .sync || hub.historyEnabled }) { action in
+                switch action {
+                case .off: "Off"
+                case .buzz: "Buzz back"
+                case .sync: "Sync WHOOP"
+                case .breathe: "Open Breathe"
+                case .moment: "Mark a moment"
+                }
             }
-            .pickerStyle(.menu)
             .tint(.white)
             .accessibilityIdentifier("device.doubleTap")
             .disabled(!hub.ready || hub.changingSource || hub.needsConnection || hub.launch.quiet)

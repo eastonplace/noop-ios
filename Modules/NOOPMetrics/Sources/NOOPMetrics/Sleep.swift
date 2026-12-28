@@ -100,12 +100,16 @@ struct SleepAnalysis {
         return candidate
     }
 
-    func main(input: DayInput, resting: Double?) -> SleepWindow? {
-        let selected = valid(input.sleep).filter { !$0.isNap }.max {
+    static func recordedNight(_ windows: [SleepWindow], bounds: DayBounds) -> SleepWindow? {
+        Self.valid(windows, bounds: bounds).filter { !$0.isNap }.max {
             if $0.corrected != $1.corrected { return $1.corrected }
             return $0.end.timeIntervalSince($0.start) < $1.end.timeIntervalSince($1.start)
         }
-        let canDetect = input.detectSleep && !valid(input.sleep).contains {
+    }
+
+    func main(input: DayInput, resting: Double?) -> SleepWindow? {
+        let selected = Self.recordedNight(input.sleep, bounds: bounds)
+        let canDetect = input.detectSleep && !Self.valid(input.sleep, bounds: bounds).contains {
             $0.isNap && $0.end >= bounds.start && $0.end < bounds.next &&
             (bounds.calendar.component(.hour, from: $0.start) < 7 || $0.start < bounds.start)
         }
@@ -120,7 +124,7 @@ struct SleepAnalysis {
     }
 
     func naps(_ windows: [SleepWindow], excluding night: SleepWindow?) -> Double {
-        let sorted = valid(windows).filter(\.isNap).sorted { $0.start < $1.start }
+        let sorted = Self.valid(windows, bounds: bounds).filter(\.isNap).sorted { $0.start < $1.start }
         var end: Date?
         var total = 0.0
         for nap in sorted {
@@ -136,7 +140,7 @@ struct SleepAnalysis {
         return total
     }
 
-    private func valid(_ windows: [SleepWindow]) -> [SleepWindow] {
+    private static func valid(_ windows: [SleepWindow], bounds: DayBounds) -> [SleepWindow] {
         windows.filter {
             $0.start >= bounds.earliest && $0.end <= bounds.until && $0.end >= bounds.start &&
             $0.end < bounds.next && $0.start < $0.end && $0.end.timeIntervalSince($0.start) <= 18 * 3600

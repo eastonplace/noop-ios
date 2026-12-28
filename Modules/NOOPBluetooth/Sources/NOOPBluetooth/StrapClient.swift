@@ -30,6 +30,9 @@ public final class StrapClient {
     /// Fired after a durable history commit and its Bluetooth write completion.
     /// Includes automatic and manual transfers. Use .synced for attempt completion.
     public var onSyncProgress: (@MainActor (StrapSyncProgress) -> Void)?
+    /// Fired once per successfully stored live batch while its original link is current.
+    /// The argument is the device ID. Keep this callback short so the writer can drain.
+    public var onLiveCommit: (@MainActor (UUID) -> Void)?
     public let broadcastStatus = BroadcastStatus()
     public let signal = LiveSignal()
     let stream: AsyncStream<StrapEvent>.Continuation

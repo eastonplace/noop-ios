@@ -10,7 +10,7 @@ enum AppChangelog {
     /// MARKETING_VERSION) instead of a third hand-maintained copy that drifted; the literal is only the
     /// fallback outside an app bundle. Add the matching entry to `releases` when the version changes.
     static let currentVersion: String =
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.0.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.0.1"
 
     struct Release: Identifiable {
         let version: String
@@ -48,6 +48,14 @@ enum AppChangelog {
 
     /// Newest first. This fork's releases come first; add one for every version bump (see AGENTS.md).
     static let releases: [Release] = [
+        .fork("3.0.1", "Smoother refresh", "December 2026", [
+            Feature("hand.draw", .accent, "Pull to refresh", "Pull until the ring closes, then release."),
+            Feature("battery.75percent", .accent, "WHOOP sync", "Tap the battery for transfer details as your strap syncs."),
+            Feature("chart.xyaxis.line", .hrv, "Steadier charts", "Keep your place while new readings arrive."),
+            Feature("waveform.path", .hrv, "Hourly stress", "See estimates from heart rate saved before upgrading."),
+            Feature("chart.bar.xaxis", .accent, "Trends artwork", "Find each measurement by its own symbol."),
+            Feature("checklist", .accent, "Simpler choices", "See selected options and change ranges on the chart."),
+        ]),
         .fork("3.0.0", "NOOP for iPhone", "December 2026", [
             Feature("sunrise.fill", .accent, "Today at a glance", "Choose the two readings that sit below your scores."),
             Feature("figure.run", .strain, "Plan your training", "Compare 7-day and 42-day load alongside your schedule."),

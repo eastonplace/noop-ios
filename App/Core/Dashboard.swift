@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import NOOPLogic
+import NOOPMetrics
 import NOOPStorage
 import NOOPPipeline
 
@@ -17,6 +18,15 @@ final class Dashboard {
     private(set) var error: String?
     private(set) var loading = false
     private(set) var revision = 0
+    private(set) var stressFailed = false
+    private(set) var legacyStress: [StressPoint]?
+    var hourlyStress: [StressPoint] { page?.report?.stressHistory ?? (needsHourlyStress ? legacyStress ?? [] : []) }
+    var hourlySeries: SignalSeries {
+        SignalSeries(hourlyStress.map { SignalPoint($0.at, $0.score) })
+    }
+    var needsHourlyStress: Bool {
+        summary?.fromLegacyStore == true && summary?.payload == nil && page?.report == nil
+    }
     @ObservationIgnored private var sequence: UInt = 0
     @ObservationIgnored private var read: Task<Void, Never>?
     @ObservationIgnored private var latestDay: Date
@@ -33,6 +43,7 @@ final class Dashboard {
     }
 
     func reset() {
+        clearStress()
         sequence &+= 1
         read?.cancel()
         latestSnapshot = nil
@@ -56,6 +67,7 @@ final class Dashboard {
             sequence &+= 1
             latestSnapshot = nil
             data = nil
+            clearStress()
             return true
         }
         return false
@@ -70,6 +82,7 @@ final class Dashboard {
         loading = false
         error = nil
         if day != selected {
+            clearStress()
             day = selected
             data = nil
         }
@@ -89,6 +102,29 @@ final class Dashboard {
         latestSnapshot = snapshot
     }
 
+    private func clearStress() {
+        legacyStress = nil
+        stressFailed = false
+    }
+
+    /// Display-only. Neither the original score nor a 3.0 report is written.
+    func readHourlyStress(from session: SourceSession, options: DailyOptions) async {
+        guard needsHourlyStress else { return }
+        let request = revision
+        let selected = day
+        do {
+            let points = try await session.legacyStress(for: selected, asOf: Date(), options: options)
+            guard !Task.isCancelled, revision == request, selected == day, needsHourlyStress else { return }
+            legacyStress = points
+            stressFailed = false
+        } catch is CancellationError { }
+        catch {
+            guard !Task.isCancelled, revision == request, selected == day, needsHourlyStress else { return }
+            legacyStress = nil
+            stressFailed = true
+        }
+    }
+
     func load(_ source: SourceSession, tiles: [Measure]) async {
         guard !Task.isCancelled else { return }
         let selected = day
@@ -100,6 +136,7 @@ final class Dashboard {
             let next = try await source.overview(for: selected, clock: clock, asOf: Date(), tiles: tiles)
             guard sequence == request, day == selected, !Task.isCancelled else { return }
             data = next
+            if !needsHourlyStress { clearStress() }
             if current { latestSnapshot = next }
             error = nil
             revision &+= 1

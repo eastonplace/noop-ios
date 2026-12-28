@@ -264,8 +264,8 @@ private struct ReminderTiming: View {
         }
         if alerts.enabled.contains(.weekly) {
             Section {
-                Picker("Day", selection: $alerts.weeklyDay) {
-                    ForEach(1...7, id: \.self) { day in Text(Calendar.current.weekdaySymbols[day-1]).tag(day) }
+                NOOPChoice("Day", selection: $alerts.weeklyDay, options: Array(1...7)) { day in
+                    Calendar.current.weekdaySymbols[day - 1]
                 }
                 ClockField(title: "Time", minute: $alerts.weeklyTime)
             } header: { Text("Weekly review") } footer: {

@@ -46,10 +46,20 @@ struct MetricDetails: View {
                         SignalExplorerLink().sectionRule(8)
                     } else { DayLoading() }
                 } else {
-                    if metric == .stress, let report = hub.dashboard.page?.report, !report.stressHistory.isEmpty {
-                        StressChart(personal: report.usesPersonalStress,
-                                    series: SignalSeries(report.stressHistory.map { SignalPoint($0.at, $0.score) }))
-                        Text("Daily stress").font(.body.weight(.medium)).sectionRule()
+                    if metric == .stress {
+                        let hours = hub.dashboard.hourlyStress
+                        if !hours.isEmpty {
+                            StressChart()
+                        } else if hub.dashboard.stressFailed {
+                            Button("Retry hourly readings") { Task { await hub.reload() } }
+                                .frame(minHeight: 44)
+                        } else if hub.dashboard.needsHourlyStress && hub.dashboard.legacyStress == nil {
+                            Text("Checking daytime readings…").font(.subheadline).foregroundStyle(Palette.soft)
+                        } else {
+                            Text("No hourly estimate").font(.body.weight(.medium))
+                            Text("Relative stress needs five minutes of heart rate in each of two different hours after waking, between 6 AM and 10 PM. Workout time doesn’t count.")
+                                .font(.subheadline).foregroundStyle(Palette.soft)
+                        }
                     }
                     TrendsGraph(metric: metric, count: 30, showHistory: false)
                 }
@@ -77,7 +87,7 @@ struct MetricDetails: View {
     // in the title only for panels that also include single-day readings.
     private var title: String {
         let report = hub.dashboard.page?.report
-        let showsDay = metric == .heartRate || (metric == .stress && report?.stressHistory.isEmpty == false) ||
+        let showsDay = metric == .heartRate || metric == .stress ||
             (report != nil && (metric == .recovery || metric == .strain))
         return showsDay ? "\(metric.label) · \(selectedDate)" : metric.label
     }
@@ -97,11 +107,8 @@ struct MetricDetails: View {
                 Text("This is the efficiency saved by NOOP 2.0.4. The older Sleep screen calculated a separate percentage from the recorded stages, which could leave out unstaged time.")
                     .font(.footnote).foregroundStyle(Palette.soft)
             }
-            if metric == .stress, hub.dashboard.summary?.read(.stress) == nil,
-               hub.dashboard.page?.report?.stressHistory.isEmpty != false {
-                Text(hub.dashboard.summary?.fromLegacyStore == true
-                     ? "This day in NOOP 2.0.4 has no saved stress estimate."
-                     : "Stress appears after enough daytime readings outside your workouts.")
+            if metric == .stress, hub.dashboard.needsHourlyStress {
+                Text("NOOP estimates these hours from recorded heart rate. Your saved daily scores stay unchanged.")
                     .font(.caption).foregroundStyle(Palette.soft)
             } else if let value = hub.dashboard.summary, ![.mood, .caffeine, .hydration, .heartRate].contains(metric) {
                 Divider()
@@ -174,26 +181,39 @@ struct MetricDetails: View {
     }
 }
 
-private struct StressChart: View {
+struct StressChart: View {
     @Environment(Hub.self) private var hub
-    let personal: Bool
-    let series: SignalSeries
+    @Environment(\.locale) private var locale
+    var showDate = false
     @State private var cursor: SignalPoint?
 
     var body: some View {
+        let personal = hub.dashboard.page?.report?.usesPersonalStress == true
+        let series = hub.dashboard.hourlySeries
+        let zone = hub.dashboard.summary?.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? hub.clock.calendar.timeZone
         let focus = series.retained(cursor) ?? series.last
         VStack(alignment: .leading, spacing: 15) {
             SurfaceTitle(personal ? "Personal stress" : "Daytime stress")
-            HStack(alignment: .firstTextBaseline) {
-                Reading(metric: .stress, value: focus?.value)
-                if let focus { Text(focus.at, style: .time).captionLabel() }
+            FlexibleRow(spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Reading(metric: .stress, value: focus?.value)
+                    Text("/ 3").font(.subheadline).foregroundStyle(Palette.soft)
+                }.accessibilityElement(children: .combine)
+                if let focus {
+                    Text(focus.at, format: Date.FormatStyle(date: showDate ? .abbreviated : .omitted,
+                                                           time: .shortened, timeZone: zone).showingTime(in: locale)).captionLabel()
+                }
             }
-            SignalPlot(metric: .stress, data: series, range: 0...3, height: 128, bars: true, hourly: true, maxGap: 900, selection: $cursor)
+            SignalPlot(metric: .stress, data: series, range: 0...3, height: 128, bars: true,
+                       hourly: true, hourlyStamp: { date, spoken in
+                           date.formatted(Date.FormatStyle(date: spoken ? .abbreviated : .omitted,
+                                                          time: .shortened, timeZone: zone).showingTime(in: locale))
+                       }, maxGap: 900, selection: $cursor)
             Button { hub.panel = .breathe } label: {
                 HStack { Text("Breathe"); Spacer(); Chev() }
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
-        }.sectionRule()
+        }.sectionRule().accessibilityIdentifier("stress.hourly")
     }
 }
 

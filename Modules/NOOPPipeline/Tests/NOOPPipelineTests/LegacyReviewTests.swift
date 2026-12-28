@@ -68,6 +68,64 @@ private func seedHistory(_ file: URL, extraSQL: String = "") throws {
     #expect(try Data(contentsOf: original) == prior)
 }
 
+@Test(arguments: ["2025-03-09", "2025-11-02"])
+func legacyStressProjectsOnlyMeasuredHoursWithoutChangingScores(key: String) async throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let original = dir.appending(path: "2.0.4.sqlite")
+    let clock = DayClock(try #require(TimeZone(identifier: "America/New_York")))
+    let day = try #require(clock.start(key))
+    let morning = try #require(clock.calendar.date(bySettingHour: 6, minute: 0, second: 0, of: day))
+    let t = Int(morning.timeIntervalSince1970)
+    let stored = key.hasSuffix("02")
+    try seedHistory(original, extraSQL: """
+        INSERT INTO dailyMetric(deviceId,day,recovery) VALUES ('strap-noop','\(key)',88);
+        \(stored ? "INSERT INTO metricSeries VALUES ('strap','\(key)','stress',0.4);" : "")
+        INSERT INTO sleepSession(deviceId,startTs,endTs,userEdited)
+            VALUES ('strap',\(t - 21600),\(t + 1800),1);
+        INSERT INTO workout(deviceId,startTs,endTs,sport,source)
+            VALUES ('strap',\(t + 7200),\(t + 7500),'Run','manual');
+        WITH RECURSIVE readings(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM readings WHERE n<299)
+            INSERT INTO hrSample SELECT 'strap',\(t)+n,80,0 FROM readings
+            UNION ALL SELECT 'strap',\(t + 3600)+n,65,0 FROM readings
+            UNION ALL SELECT 'strap',\(t + 7200)+n,150,0 FROM readings
+            UNION ALL SELECT 'other',\(t + 14400)+n,100,0 FROM readings;
+        """)
+    let prior = try Data(contentsOf: original)
+    let store = try HealthStore(url: dir.appending(path: "noop.sqlite"), legacyURL: original)
+    let session = try #require(try await SourceSession.current(in: store))
+    let options = DailyOptions(profile: .init(), clock: clock, modelStart: key)
+    let before = try await session.overview(for: day, clock: clock, asOf: morning, tiles: [.stress])
+    #expect(before.page.summary?.recovery == 88)
+    #expect(before.page.summary?.read(.stress) == (stored ? 0.4 : nil))
+    let late = morning.addingTimeInterval(15 * 3600)
+    #expect(try await session.legacyStress(for: day, asOf: late, options: options).isEmpty)
+    let nine = morning.addingTimeInterval(10800)
+    var live = (0..<300).map { SensorSample(.heartRate, at: nine.addingTimeInterval(Double($0)),
+                                             value: 85, transport: "realtime") }
+    live.append(SensorSample(.worn, at: nine, value: 0, transport: "realtime"))
+    live.append(SensorSample(.heartRate, at: nine.addingTimeInterval(1), value: 85, transport: "historical"))
+    try await store.ingest(SensorBatch(id: "live", samples: live), for: session.token)
+    #expect(try await session.legacyStress(for: day, asOf: late, options: options).isEmpty)
+    let last = nine.addingTimeInterval(300)
+    try await store.ingest(SensorBatch(id: "late", samples: [
+        SensorSample(.heartRate, at: last, value: 85, transport: "realtime")
+    ]), for: session.token)
+    #expect(try await session.legacyStress(for: day, asOf: last, options: options).isEmpty)
+    let points = try await session.legacyStress(for: day, asOf: late, options: options)
+    #expect(points.map(\.at) == [morning.addingTimeInterval(3600), nine])
+    #expect(points.first.map { $0.score < 1.5 } == true)
+    #expect(points.last.map { $0.score > 1.5 } == true)
+    let after = try await session.overview(for: day, clock: clock, asOf: late, tiles: [.stress])
+    #expect(after.page == before.page)
+    #expect(after.page.report == nil)
+    #expect(after.series[.stress] == before.series[.stress])
+    #expect(try await session.legacyStress(for: clock.shifted(day, by: -1), asOf: late, options: options).isEmpty)
+    await store.close()
+    #expect(try Data(contentsOf: original) == prior)
+}
+
 @MainActor @Test func olderImportSurvivesLaunchBeyondTenThousandLegacyWorkouts() async throws {
     let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)

@@ -32,10 +32,9 @@ struct ReviewActivity: View {
                         }
                         .padding(.vertical, 6)
                         LabeledContent("Average heart rate", value: hub.units.value(activity.averageHR, .heartRate, units: true))
-                        Picker("Activity", selection: Binding(get: { sports[activity.start] ?? "Other" },
-                                                            set: { sports[activity.start] = $0 })) {
-                            ForEach(choices, id: \.self) { Text($0).tag($0) }
-                        }
+                        NOOPChoice("Activity", selection: Binding(get: { sports[activity.start] ?? "Other" },
+                                                                set: { sports[activity.start] = $0 }),
+                                   options: choices) { $0 }
                         Button("Review workout") { review(activity) }.disabled(hub.training.isActive || !hub.training.isReady)
                         Button("Dismiss suggestion", role: .destructive) { Task { await ignore(activity) } }
                     }

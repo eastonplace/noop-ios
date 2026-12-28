@@ -128,6 +128,7 @@ struct QuickLiftRequest: Identifiable {
         let id: UUID
         @State private var remove = false
         @State private var scheduling = false
+        @State private var editingRoutine = false
         @Environment(\.dismiss) private var dismiss
         var body: some View {
             if let routine = model.index.routines.first(where: { $0.id == id }) {
@@ -175,16 +176,17 @@ struct QuickLiftRequest: Identifiable {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            NavigationLink("Edit", destination: RoutineComposer(model: model, draft: routine).plainBackButton())
-                            Button("Schedule", systemImage: "calendar.badge.plus") { scheduling = true }
-                            Button("Duplicate", systemImage: "plus.square.on.square") {
-                                var copy = routine
+                        NOOPMenu("Routine options") {
+                            NOOPOption("Edit") { editingRoutine = true }
+                            NOOPOption("Schedule") { scheduling = true }
+                            NOOPOption("Duplicate") {
+                                guard !model.isActive, !model.busy,
+                                      var copy = model.index.routines.first(where: { $0.id == id }) else { return }
                                 copy.id = UUID()
                                 copy.name += " copy"
                                 Task { await model.editIndex { $0.routines.append(copy) } }
                             }
-                            Button("Delete routine", systemImage: "trash", role: .destructive) { remove = true }
+                            NOOPOption("Delete routine", role: .destructive) { remove = true }
                         } label: {
                             PlainBarIcon("ellipsis", label: "Routine options")
                         }
@@ -206,6 +208,9 @@ struct QuickLiftRequest: Identifiable {
                         }
                     }
                 }
+                .navigationDestination(isPresented: $editingRoutine) {
+                    RoutineComposer(model: model, draft: routine).plainBackButton()
+                }
                 .navigationDestination(isPresented: $scheduling) {
                     PlanComposer(model: model, day: Date(), selected: id).plainBackButton()
                 }
@@ -226,9 +231,7 @@ struct QuickLiftRequest: Identifiable {
             List {
                 Section {
                     TextField("Name", text: $draft.name).font(.title2.weight(.medium)).frame(minHeight: 44)
-                    Picker("Goal", selection: $draft.mode) {
-                        ForEach(["Strength", "Hypertrophy", "Endurance"], id: \.self) { Text($0) }
-                    }
+                    NOOPChoice("Goal", selection: $draft.mode, options: ["Strength", "Hypertrophy", "Endurance"]) { $0 }
                     TextField("Notes", text: $draft.note, axis: .vertical).lineLimit(2...6)
                 }.listRowBackground(Ink.canvas)
                 Section {
@@ -340,9 +343,8 @@ struct QuickLiftRequest: Identifiable {
                         TextField("Notes", text: $item.note, axis: .vertical)
                     }.listRowBackground(Ink.canvas)
                     Section {
-                        Picker("Superset", selection: $item.superset) {
-                            Text("None").tag(Int?.none)
-                            ForEach(1...8, id: \.self) { Text("Group \($0)").tag(Optional($0)) }
+                        NOOPChoice("Superset", selection: $item.superset, options: [nil] + (1...8).map(Optional.some)) {
+                            $0.map { "Group \($0)" } ?? "None"
                         }
                     } footer: {
                         Text("Assign two movements the same number to alternate their sets.")

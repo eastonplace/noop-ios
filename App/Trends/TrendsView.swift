@@ -113,30 +113,6 @@ private extension Measure {
 
 private enum TrendPicker { case measure, compare }
 
-/// One continuous return arrow and a heart, drawn for a small baseline.
-private struct RecoveryMark: View {
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 21
-
-    var body: some View {
-        Canvas { context, size in
-            context.scaleBy(x: size.width / 24, y: size.height / 24)
-            var ring = Path()
-            ring.addArc(center: CGPoint(x: 12, y: 13), radius: 9.4,
-                        startAngle: .degrees(-17), endAngle: .degrees(277), clockwise: false)
-            ring.addLine(to: CGPoint(x: 10.3, y: 0.9))
-            ring.move(to: CGPoint(x: 13.15, y: 3.65))
-            ring.addLine(to: CGPoint(x: 10.3, y: 6.4))
-            context.stroke(ring, with: .foreground, style: .init(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            var heart = Path()
-            heart.move(to: CGPoint(x: 12, y: 17.8))
-            heart.addCurve(to: CGPoint(x: 12, y: 10.5), control1: CGPoint(x: 1.9, y: 11.6), control2: CGPoint(x: 9, y: 6.6))
-            heart.addCurve(to: CGPoint(x: 12, y: 17.8), control1: CGPoint(x: 15, y: 6.6), control2: CGPoint(x: 22.1, y: 11.6))
-            context.fill(heart, with: .foreground)
-        }
-        .frame(width: side, height: side).accessibilityHidden(true)
-    }
-}
-
 struct TrendsView: View {
     @Environment(Hub.self) private var hub
     @State private var other: Measure?
@@ -152,9 +128,7 @@ struct TrendsView: View {
                 FlexibleRow(spacing: 6) {
                     Button { picker == .measure ? dismiss() : toggle(.measure) } label: {
                         HStack(spacing: 8) {
-                            if hub.trend == .recovery {
-                                RecoveryMark().foregroundStyle(Palette.recovery(hub.dashboard.summary?.read(.recovery)))
-                            }
+                            mark(hub.trend)
                             Text(hub.trend.pickerLabel).lineLimit(type.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.86)
                             Image(systemName: picker == .measure ? "chevron.up" : "chevron.down")
                                 .font(.caption.weight(.medium)).foregroundStyle(Palette.soft)
@@ -167,9 +141,9 @@ struct TrendsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button { picker == .compare ? dismiss() : toggle(.compare) } label: {
                         HStack(spacing: 6) {
-                            if other == .recovery {
-                                RecoveryMark().foregroundStyle(Palette.recovery(hub.dashboard.summary?.read(.recovery)))
-                            } else if other == nil && picker != .compare {
+                            if let other {
+                                mark(other)
+                            } else if picker != .compare {
                                 Image(systemName: "plus").font(.footnote)
                             }
                             Text(other?.pickerLabel ?? "Compare")
@@ -201,7 +175,7 @@ struct TrendsView: View {
             }.padding(.horizontal, 16).padding(.bottom, 28)
         }
         .customScroll()
-        .refreshable { await hub.refresh() }
+        .pullToUpdate(.trends)
         .accessibilityIdentifier("trends.screen")
         .scrollDisabled(picker != nil)
         .overlayPreferenceValue(TrendRowBounds.self) { anchor in
@@ -269,6 +243,12 @@ struct TrendsView: View {
         .accessibilityAction(.escape) { dismiss() }
     }
 
+    private func mark(_ metric: Measure) -> some View {
+        MeasureMark(metric: metric)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .foregroundStyle(metric == .recovery ? Palette.recovery(hub.dashboard.summary?.read(.recovery)) : metric.tint)
+    }
+
     private func option(_ metric: Measure, target: TrendPicker, selected: Bool) -> some View {
         Button {
             if target == .measure {
@@ -280,16 +260,13 @@ struct TrendsView: View {
             dismiss()
         } label: {
             HStack(spacing: 8) {
-                if metric == .recovery {
-                    RecoveryMark().dynamicTypeSize(...DynamicTypeSize.xLarge)
-                        .foregroundStyle(Palette.recovery(hub.dashboard.summary?.read(metric)))
-                }
+                mark(metric)
                 Text(metric.pickerLabel).fontWeight(selected ? .medium : .regular)
                     .lineLimit(type.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.86)
                 if selected { Image(systemName: "checkmark").font(.footnote.weight(.medium)).accessibilityHidden(true) }
-                Spacer(minLength: 0)
             }
-            .font(.body).padding(.vertical, 4).frame(minHeight: 44).contentShape(Rectangle())
+            .font(.body).padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
         }
         .accessibilityLabel(metric.pickerLabel).accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("trends.option.\(metric.rawValue)")
@@ -343,7 +320,7 @@ struct TrendsGraph: View {
         return Plot(query: key, primary: first, secondary: second)
     }
 
-    private struct Query: Equatable {
+    struct Query: Equatable {
         let key: Measure
         let compare: Measure?
         let count: Int
@@ -352,15 +329,28 @@ struct TrendsGraph: View {
         let token: SourceToken?
         let store: ObjectIdentifier?
         let zone: TimeZone
+
+        func canDisplay(whileRefreshing next: Self) -> Bool {
+            token != nil && store != nil && token == next.token && store == next.store &&
+                day == next.day && zone == next.zone && key == next.key &&
+                compare == next.compare && count == next.count
+        }
+    }
+
+    private var query: Query {
+        Query(key: metric, compare: compare, count: count, day: hub.dashboard.day,
+              revision: hub.dashboard.revision, token: hub.source?.token,
+              store: hub.source.map { ObjectIdentifier($0.store) }, zone: hub.clock.calendar.timeZone)
     }
 
     var body: some View {
-        let day = hub.dashboard.day
+        let key = query
+        let day = key.day
         let from = hub.clock.shifted(day, by: 1 - count)
-        let key = Query(key: metric, compare: compare, count: count, day: day, revision: hub.dashboard.revision,
-                        token: hub.source?.token, store: hub.source.map { ObjectIdentifier($0.store) },
-                        zone: hub.clock.calendar.timeZone)
-        let chart = hub.changingSource ? nil : plot(key)
+        // A refresh still needs a new read, even when the last plot can stay on screen.
+        let current = hub.changingSource ? nil : plot(key)
+        let retained = !hub.changingSource && failed != key && fetched?.query.canDisplay(whileRefreshing: key) == true
+        let chart = current ?? (retained ? fetched : nil)
         let points = chart?.primary ?? SignalSeries([])
         VStack(alignment: .leading, spacing: 16) {
             if !hub.changingSource, metric == .temperature,
@@ -380,6 +370,18 @@ struct TrendsGraph: View {
                     .frame(maxWidth: .infinity, minHeight: 260).sectionRule(0)
             } else if failed == key {
                 TrendNotice(title: "Chart unavailable", detail: "Couldn’t load this period.") { failed = nil }
+            } else if metric == .stress && points.isEmpty {
+                // An upgraded day can have usable hours without a saved daily score.
+                // Keep the two scales distinct and never plot an hour as a day.
+                if showHistory {
+                    if compare == nil && !hub.dashboard.hourlyStress.isEmpty {
+                        StressChart(showDate: true)
+                        Text("No daily scores were saved for this period. Showing hourly estimates for the selected day.")
+                            .font(.footnote).foregroundStyle(Palette.soft)
+                    } else {
+                        TrendNotice(title: "No daily stress scores", detail: "Try a longer period or choose another end date.")
+                    }
+                }
             } else if points.isEmpty {
                 let title = metric == .temperature ? "No temperature deviations saved" : "No \(metric.label.lowercased()) readings"
                 let detail = metric == .temperature ? "The chart needs a saved change from your baseline."
@@ -388,6 +390,9 @@ struct TrendsGraph: View {
                     count == 365 ? "Choose a different end date." : "Choose a longer period or a different end date."
                 TrendNotice(title: title, detail: detail + " " + action)
             } else {
+                if metric == .stress && !showHistory {
+                    Text("Daily stress").font(.body.weight(.medium)).sectionRule()
+                }
                 TrendChart(metric: metric, count: count, compare: compare, showHistory: showHistory,
                            points: points, secondary: chart?.secondary, from: from, day: day)
                 if let compare, let secondary = chart?.secondary, !secondary.isEmpty {
@@ -408,7 +413,7 @@ struct TrendsGraph: View {
             }
         }
         .background {
-            if !hub.changingSource && chart == nil && failed != key {
+            if !hub.changingSource && current == nil && failed != key {
                 VisibleTask(tab: showHistory ? .trends : nil, id: key) {
                     guard let session = hub.source, session.token == key.token,
                           ObjectIdentifier(session.store) == key.store else { return }
@@ -416,17 +421,21 @@ struct TrendsGraph: View {
                         let (points, next) = try await TrendData.points(for: key.key, comparing: key.compare,
                             end: key.day, length: key.count, clock: DayClock(key.zone), session: session)
                         try Task.checkCancellation()
-                        guard !hub.changingSource, hub.source?.token == session.token,
-                              hub.source?.store === session.store, hub.dashboard.day == key.day,
-                              hub.dashboard.revision == key.revision, hub.clock.calendar.timeZone == key.zone else { return }
+                        guard !hub.changingSource, query == key, hub.source?.store === session.store else { return }
                         fetched = Plot(query: key, primary: points, secondary: next)
                     } catch {
-                        if !Task.isCancelled { failed = key }
+                        guard !Task.isCancelled, !hub.changingSource, query == key else { return }
+                        fetched = nil
+                        failed = key
                     }
                 }
             }
         }
-        .onChange(of: key) { _, _ in failed = nil; raw = false }
+        .onChange(of: key) { previous, next in
+            failed = nil
+            if !previous.canDisplay(whileRefreshing: next) { raw = false }
+        }
+        .onChange(of: points.isEmpty) { _, empty in if empty { raw = false } }
         .sheet(isPresented: $raw) {
             NavigationStack {
                 SettingsList {

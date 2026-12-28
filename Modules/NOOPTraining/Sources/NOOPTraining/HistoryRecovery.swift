@@ -57,6 +57,7 @@ struct HistoryRecovery {
 
 #if os(iOS)
     import SwiftUI
+    import NOOPLogic
 
     struct HistoryRecoveryView: View {
         let model: TrainingModel
@@ -108,7 +109,7 @@ struct HistoryRecovery {
                 if offset >= count { offset = 0 }
             }
             .task(id: page) { await load(page) }
-            .refreshable { await load(page) }
+            .noopRefresh(active: !model.isPresented, busy: model.busy || result?.page != page) { await load(page) }
         }
 
         private func load(_ page: HistoryRecovery.Page) async {

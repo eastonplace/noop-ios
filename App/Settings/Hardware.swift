@@ -213,7 +213,10 @@ struct DeviceView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(wrist.name).font(.title2.weight(.medium)).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 8) {
-                        if wrist.busy && wrist.status != .scanning { ProgressView().controlSize(.small) }
+                        if wrist.busy && wrist.status != .scanning {
+                            SyncIndicator(active: true) { Color.clear.frame(width: 16, height: 16) }
+                                .accessibilityHidden(true)
+                        }
                         Text(wrist.status == .scanning ? "Disconnected" : wrist.state).font(.subheadline)
                     }.foregroundStyle(Palette.soft)
                     if let date = wrist.syncAt ?? hub.dashboard.data?.measured {
@@ -236,6 +239,10 @@ struct DeviceView: View {
                     batteryRow(wrist, last: battery)
                 }
             }
+            if let transfer = hub.manualSync, hub.historyEnabled {
+                LabeledContent("Syncing", value: transfer.progress)
+                    .accessibilityIdentifier("device.syncProgress")
+            }
             if wrist.verified {
                 if let signalIssue = wrist.signalIssue {
                     Text(signalIssue).font(.callout).foregroundStyle(Palette.orange)
@@ -243,10 +250,8 @@ struct DeviceView: View {
                         wrist.retrySignal()
                     }.disabled(wrist.signalRetryPending).accessibilityIdentifier("device.retrySignal")
                 }
-                if hub.historyEnabled {
-                    if let transfer = hub.manualSync {
-                        LabeledContent("Syncing", value: transfer.progress)
-                    } else if case .syncing = wrist.status {
+                if hub.historyEnabled && hub.manualSync == nil {
+                    if case .syncing = wrist.status {
                         Text("Syncing history")
                     } else {
                         if let reason = wrist.syncIssue {

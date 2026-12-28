@@ -5,8 +5,8 @@ import NOOPMetrics
 import NOOPPipeline
 import NOOPStorage
 
-/// Keep history reads with the visible Train tab. An older date, store or
-/// source revision cannot supply a preview or a destination to the new day.
+/// Keep history reads with the visible Train tab. Only retain a preview
+/// while refreshing the same day and source in the same open store.
 struct TrainingLoadLink: View {
     @Environment(Hub.self) private var hub
     @Environment(\.dynamicTypeSize) private var type
@@ -14,13 +14,18 @@ struct TrainingLoadLink: View {
     @State private var result: Snapshot?
     private typealias Snapshot = (key: Query, data: TrainingLoadSeries)
 
-    private struct Query: Equatable {
+    struct Query: Equatable {
         let day: Date
         let zone: TimeZone
         let revision: Int
         let dashboardFailed: Bool
         let token: SourceToken?
         let store: ObjectIdentifier?
+
+        func canDisplay(whileRefreshing next: Self) -> Bool {
+            !dashboardFailed && !next.dashboardFailed && token != nil && store != nil &&
+                token == next.token && store == next.store && day == next.day && zone == next.zone
+        }
     }
 
     var body: some View {
@@ -68,8 +73,14 @@ struct TrainingLoadLink: View {
                 // main actor. Never carry pinned data into a separate cache.
                 let pinned = key.dashboardFailed ? nil :
                     hub.dashboard.page?.trainingLoad(for: session, through: key.day, clock: hub.clock)
-                let data = pinned ?? (result?.key == key ? result?.data : nil)
+                let current = pinned ?? (result?.key == key ? result?.data : nil)
+                let retained = failed != key && result?.key.canDisplay(whileRefreshing: key) == true
+                let data = current ?? (retained ? result?.data : nil)
                 content(data)
+                    .onChange(of: pinned != nil, initial: true) { _, isPinned in
+                        // Unpinning must not revive a fallback from before the pin.
+                        if isPinned, result != nil { result = nil }
+                    }
                     .overlay {
                         if data == nil, failed == key {
                             Button("Retry training load") { failed = nil }
@@ -77,7 +88,7 @@ struct TrainingLoadLink: View {
                         }
                     }
                     .background {
-                        if data == nil, failed != key, !waitingForPinnedDay {
+                        if current == nil, failed != key, !waitingForPinnedDay {
                             VisibleTask(tab: .train, id: key) {
                                 do {
                                     let data = try await session.trainingLoadSeries(through: key.day, clock: DayClock(key.zone))
@@ -86,7 +97,10 @@ struct TrainingLoadLink: View {
                                     result = (key, data)
                                     failed = nil
                                 } catch {
-                                    if !Task.isCancelled, key == query { failed = key }
+                                    guard !Task.isCancelled, !hub.changingSource, key == query,
+                                          hub.dashboard.day == key.day, result?.key != key else { return }
+                                    result = nil
+                                    failed = key
                                 }
                             }
                         }

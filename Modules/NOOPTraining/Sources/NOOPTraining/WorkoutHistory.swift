@@ -572,7 +572,9 @@
                 let measured = await RunSplit.measure(record, units: model.units)
                 if !Task.isCancelled { splits = measured }
             }
-            .refreshable { await refreshRecovery() }
+            .noopRefresh(active: !model.editingLift && !confirmingRemoval, busy: model.busy || !didCheckHeart) {
+                await refreshRecovery()
+            }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { model.minimize() }.disabled(model.editingLift) }.plainChrome() }
         }
 
@@ -725,9 +727,9 @@
                 Text("Files include exact locations, times and any matching heart rate readings.")
                     .font(.caption).foregroundStyle(Ink.secondary)
                 HStack {
-                    Menu {
+                    NOOPMenu("Export route") {
                         ForEach(TrainingRouteExport.Format.allCases, id: \.self) { format in
-                            Button(format.rawValue.uppercased()) { chosen = format }
+                            NOOPOption(format.rawValue.uppercased()) { chosen = format }
                         }
                     } label: {
                         Text("Export route").frame(minHeight: 44)

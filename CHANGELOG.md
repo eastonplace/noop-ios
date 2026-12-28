@@ -4,6 +4,17 @@ NOOP is an independent iPhone project for a WHOOP strap you own. It calculates f
 estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
 products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
+## 3.0.1
+
+Build 260.
+
+- **Pull to refresh.** On iOS 18 and later, a ring fills as you pull and clears as you let go. A light tap marks the threshold. On iOS 17 the system control remains available.
+- **WHOOP sync.** The percentage stays in place while a small ring shows activity. Tap for transfer details. Connection issues still appear on Today.
+- **Steadier charts.** Keep the current chart visible while the same history updates in Sleep, Trends and Training Load.
+- **Hourly stress.** View estimates from recorded daytime heart rate on imported days with enough data. Saved daily scores stay intact. Live updates now wait for the triggering sample to finish saving.
+- **Trends artwork.** Identify each of the 22 measurements in Trends and Compare by its own symbol.
+- **Simpler choices.** Change the heart rate window in place. See the selected setting and available actions in a consistent dark menu.
+
 ## 3.0.0
 
 Development candidate, build 259. Keep 2.0.4 history and saved scores. Hardware qualification is still open.

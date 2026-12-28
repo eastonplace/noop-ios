@@ -25,7 +25,7 @@
                             HStack { filters(filter, stacked: false) }
                         }
                         VStack(alignment: .leading, spacing: 0) { filters(filter, stacked: true) }
-                    }.labelsHidden().pickerStyle(.menu)
+                    }
                 }.listRowBackground(Ink.canvas)
                 if applied == nil {
                     ProgressView("Opening exercise library…").listRowBackground(Ink.canvas)
@@ -114,15 +114,30 @@
         }
 
         @ViewBuilder private func filters(_ filter: ExerciseFilter, stacked: Bool) -> some View {
-            Picker("Equipment", selection: $equipment) {
-                Text("All equipment").tag("")
-                ForEach(filter.equipmentNames, id: \.self) { Text($0) }
-            }.fixedSize(horizontal: !stacked, vertical: true).frame(minHeight: 44)
+            filterMenu("Equipment", all: "All equipment", names: filter.equipmentNames, selection: $equipment)
+                .fixedSize(horizontal: !stacked, vertical: true)
             if !stacked { Spacer(minLength: 8) }
-            Picker("Muscle", selection: $muscle) {
-                Text("All muscles").tag("")
-                ForEach(filter.muscles, id: \.self) { Text($0) }
-            }.fixedSize(horizontal: !stacked, vertical: true).frame(minHeight: 44)
+            filterMenu("Muscle", all: "All muscles", names: filter.muscles, selection: $muscle)
+                .fixedSize(horizontal: !stacked, vertical: true)
+        }
+
+        private func filterMenu(_ title: String, all: String, names: [String], selection: Binding<String>) -> some View {
+            let value = selection.wrappedValue
+            let label = value.isEmpty ? all : value
+            return NOOPMenu(title) {
+                NOOPOption(all, selected: value.isEmpty) { selection.wrappedValue = "" }
+                ForEach(names, id: \.self) { name in
+                    NOOPOption(name, selected: value == name) { selection.wrappedValue = name }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(label).font(.subheadline.weight(.medium))
+                    Image(systemName: "chevron.down").font(.caption2)
+                }.frame(minHeight: 44).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(label)
         }
     }
 

@@ -70,7 +70,7 @@ struct ReleasesView: View {
                     }
                     ForEach(release.features) { item in
                         HStack(alignment: .top, spacing: 13) {
-                            if release.version == "3.0.0" {
+                            if release.version == "3.0.0" || release.version == "3.0.1" {
                                 artwork(item).frame(width: 25, height: 24)
                                     .foregroundStyle(Palette.ink).accessibilityHidden(true)
                             } else {
@@ -95,6 +95,15 @@ struct ReleasesView: View {
     }
     @ViewBuilder private func artwork(_ item: AppChangelog.Feature) -> some View {
         switch item.symbol {
+        case "hand.draw":
+            ZStack {
+                Circle().stroke(Palette.ink.opacity(0.22), lineWidth: 2)
+                Circle().trim(from: 0, to: 0.77)
+                    .stroke(Palette.ink, style: .init(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }.frame(width: 19, height: 19)
+        case "waveform.path": MeasureMark(metric: .stress)
+        case "chart.bar.xaxis": MeasureMark(metric: .strain)
         case "sunrise.fill": TabDrawing(tab: .today, selected: false)
         case "figure.run": TabDrawing(tab: .train, selected: false)
         case "moon.stars.fill": TabDrawing(tab: .sleep, selected: false)

@@ -124,9 +124,10 @@ public struct DataManagementView: View {
                 if !archives.isEmpty { archivedProfiles }
                 Section {
                     if !archives.isEmpty {
-                        Picker("Profile", selection: $exportID) {
-                            Text(session.source.displayName).tag(nil as String?)
-                            ForEach(archives) { Text($0.displayName + " · Archived").tag(Optional($0.id)) }
+                        NOOPChoice("Profile", selection: $exportID, options: [nil] + archives.map { Optional($0.id) }) { id in
+                            guard let id else { return session.source.displayName }
+                            guard let profile = archives.first(where: { $0.id == id }) else { return "Unavailable" }
+                            return profile.displayName + " · Archived"
                         }
                     }
                     DatePicker("From", selection: $start, in: ...end, displayedComponents: .date)

@@ -105,7 +105,7 @@ final class Hub {
     @ObservationIgnored private var started = false
     @ObservationIgnored private var pendingRoute: ExternalRoute?
     @ObservationIgnored private var draining = false
-    @ObservationIgnored private var lastRefresh = Date.distantPast
+    private(set) var lastRefresh = Date.distantPast
     @ObservationIgnored private var lastProfile: AthleteProfile?
     @ObservationIgnored private var scorer = ScoringService()
     private let receiptCleanup = LiveReceiptCleanup()
@@ -119,6 +119,8 @@ final class Hub {
     @ObservationIgnored var bindingFinished: (@MainActor () -> Void)?
     @ObservationIgnored private var managedSync: SourceToken?
     private(set) var manualSync: ManualSync?
+    private var refreshID: UUID?
+    var refreshing: Bool { refreshID != nil }
 
     init(launch: Launch = Launch()) {
         self.launch = launch
@@ -200,6 +202,7 @@ final class Hub {
         reconnectRequest = nil
         cancelNavigation()
         manualSync = nil
+        refreshID = nil
         maintenance?.cancel()
         healthStartup?.cancel()
         health?.stop()
@@ -216,6 +219,7 @@ final class Hub {
     func bind(_ session: SourceSession, connect: Bool? = nil) async throws {
         try await session.check()
         ready = false
+        refreshID = nil
         reconnectRequest = nil
         cancelNavigation()
         sleepEditorPresented = false
@@ -261,6 +265,12 @@ final class Hub {
         }
         wrist.radio?.holdAutomaticHistory(true)
         wrist.radio?.setBackground(!foreground)
+        wrist.radio?.onLiveCommit = { [weak self] device in
+            guard let self, self.ready, !self.changingSource, !self.needsConnection,
+                  session.token == self.source?.token, session.store === self.source?.store,
+                  device == session.source.peripheralID else { return }
+            self.liveBatchSaved(session)
+        }
         wrist.radio?.onSyncProgress = { [weak self] progress in
             guard let self, self.ready, !self.changingSource, session.token == self.source?.token,
                   progress.deviceID == session.source.peripheralID, var transfer = self.manualSync else { return }
@@ -744,6 +754,20 @@ final class Hub {
         catch { if source?.token == session.token { notice = "A workout summary is waiting to sync." } }
     }
 
+    // The pulse shown on screen can precede its database write. Start the
+    // periodic read only after a successful commit, off the writer's path.
+    private func liveBatchSaved(_ session: SourceSession) {
+        let now = Date()
+        guard now.timeIntervalSince(lastRefresh) >= (foreground ? 300 : 1800) || now < lastRefresh else { return }
+        lastRefresh = now
+        Task {
+            guard ready, !changingSource, source?.token == session.token, source?.store === session.store else { return }
+            await rescore(foreground ? .foreground : .background)
+            guard ready, !changingSource, source?.token == session.token, source?.store === session.store else { return }
+            await maintain(session, backup: false)
+        }
+    }
+
     private func received(_ event: StrapEvent) {
         guard let session = source else { return }
         switch event {
@@ -771,15 +795,6 @@ final class Hub {
             wake.observe(worn: wrist.heart.worn, at: sample.date)
             alerts.observeWear(wrist.heart.worn, pulse: pulse != nil, at: sample.date)
             zoneCues.observe(sample, in: self)
-            let interval: TimeInterval = foreground ? 300 : 1800
-            if Date().timeIntervalSince(lastRefresh) > interval {
-                lastRefresh = Date()
-                Task {
-                    guard source?.token == session.token else { return }
-                    await rescore(foreground ? .foreground : .background)
-                    await maintain(session, backup: false)
-                }
-            }
         case .battery(let reading):
             let value = reading.level, time = reading.observedAt, charging = reading.charging
             publishWidgets()
@@ -842,8 +857,14 @@ final class Hub {
     }
 
     func refresh() async {
+        guard ready, !changingSource, let source, !refreshing, !Task.isCancelled else { return }
+        let id = UUID()
+        refreshID = id
+        defer { if refreshID == id { refreshID = nil } }
         syncNow()
         _ = await health?.refresh()
+        guard refreshID == id, !Task.isCancelled, ready, !changingSource,
+              self.source?.token == source.token, self.source?.store === source.store else { return }
         await rescore(.manual, reload: true)
     }
 

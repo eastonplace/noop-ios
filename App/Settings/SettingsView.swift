@@ -268,11 +268,8 @@ struct ProfileView: View {
                                set: { prefs.value.birthday = $0; prefs.value.age = nil }), in: ...Date(), displayedComponents: .date)
                     Button("Clear birthday", role: .destructive) { prefs.value.birthday = nil; prefs.value.age = nil }
                 }
-                Picker("Sex", selection: $prefs.value.sex) {
-                    Text("Not set").tag("unspecified")
-                    Text("Female").tag("female")
-                    Text("Male").tag("male")
-                    Text("Nonbinary").tag("nonbinary")
+                NOOPChoice("Sex", selection: $prefs.value.sex, options: ["unspecified", "female", "male", "nonbinary"]) {
+                    $0 == "unspecified" ? "Not set" : $0.capitalized
                 }
                 number("Weight", metric ? "kg" : "lb", stored: $prefs.value.weight, factor: metric ? 1 : 2.20462262185)
                 number("Height", metric ? "cm" : "in", stored: $prefs.value.height, factor: metric ? 1 : 1/2.54)
@@ -282,6 +279,8 @@ struct ProfileView: View {
                     Spacer()
                     TextField("Max heart rate", value: $prefs.value.hrMax, format: .number.grouping(.never), prompt: Text("Auto").foregroundColor(Palette.faint))
                         .multilineTextAlignment(.trailing).keyboardType(.numberPad).focused($editing).frame(width: 76)
+                        .accessibilityLabel("Max heart rate, beats per minute")
+                        .accessibilityIdentifier("profile.maxHeartRate")
                     Text("bpm").foregroundStyle(.secondary)
                 }
                 if let maxHR = prefs.value.hrMax, !(80...240).contains(maxHR) {
@@ -300,28 +299,38 @@ struct ProfileView: View {
                 Stepper("Steps · \(prefs.value.stepGoal)", value: $prefs.value.stepGoal, in: 500...50_000, step: 500)
             }
             Section("Units") {
-                Picker("Clock", selection: $prefs.clockDisplay) {
-                    Text("System").tag(ClockDisplay.system)
-                    Text("12-hour").tag(ClockDisplay.twelveHour)
-                    Text("24-hour").tag(ClockDisplay.twentyFourHour)
+                NOOPChoice("Clock", selection: $prefs.clockDisplay, options: ClockDisplay.allCases) { display in
+                    switch display {
+                    case .system: "System"
+                    case .twelveHour: "12-hour"
+                    case .twentyFourHour: "24-hour"
+                    }
                 }.accessibilityIdentifier("profile.clock")
-                Picker("Measurements", selection: $prefs.value.units.metric) {
-                    Text("Metric").tag(true)
-                    Text("Imperial").tag(false)
+                NOOPChoice("Measurements", selection: $prefs.value.units.metric, options: [true, false]) {
+                    $0 ? "Metric" : "Imperial"
                 }
-                Picker("Temperature", selection: $prefs.value.units.fahrenheit) {
-                    Text("Celsius").tag(false)
-                    Text("Fahrenheit").tag(true)
+                NOOPChoice("Temperature", selection: $prefs.value.units.fahrenheit, options: [false, true]) {
+                    $0 ? "Fahrenheit" : "Celsius"
                 }
-                Picker("Strain", selection: $prefs.value.units.strain100) {
-                    Text("0–21").tag(false)
-                    Text("0–100").tag(true)
+                NOOPChoice("Strain", selection: $prefs.value.units.strain100, options: [false, true]) {
+                    $0 ? "0–100" : "0–21"
                 }
             }
         }
         .navigationTitle("Profile")
         .scrollDismissesKeyboard(.interactively)
-        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { editing = false } } }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if editing {
+                HStack {
+                    Spacer()
+                    Button("Done") { editing = false }
+                        .font(.body.weight(.medium)).frame(minWidth: 52, minHeight: 44)
+                        .accessibilityIdentifier("profile.done")
+                }
+                .padding(.horizontal, 16).background(Palette.canvas)
+                .overlay(alignment: .top) { Divider() }
+            }
+        }
         .task(id: image) {
             guard let image else { return }
             imageFailure = false

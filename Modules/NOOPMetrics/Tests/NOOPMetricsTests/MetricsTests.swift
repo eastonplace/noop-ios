@@ -511,6 +511,7 @@ final class ActivityTests: XCTestCase {
         let a = trace(7*3600..<8*3600, bpm: 70)
         let b = trace(12*3600..<13*3600, bpm: 85)
         let result = MetricsEngine.evaluate(input(a + b))
+        XCTAssertEqual(MetricsEngine.relativeStressHistory(input(a + b)), result.stressHistory)
         XCTAssertEqual(result.stressHistory.map(\.at), [date(7*3600), date(12*3600)])
         let stress = try XCTUnwrap(result.stress)
         XCTAssertTrue((0...3).contains(stress))

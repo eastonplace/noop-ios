@@ -30,9 +30,13 @@
                     if let routine = launch.routine {
                         TrainingSection {
                             if launch.planID == nil && !model.index.routines.isEmpty {
-                                Menu {
+                                NOOPMenu("Choose a routine") {
                                     ForEach(model.index.routines) { saved in
-                                        Button(saved.name) { launch.routine = saved }
+                                        NOOPOption(saved.name, detail: saved.summary(working: true), selected: routine.id == saved.id) {
+                                            if let current = model.index.routines.first(where: { $0.id == saved.id }) {
+                                                launch.routine = current
+                                            }
+                                        }
                                     }
                                 } label: {
                                     HStack {

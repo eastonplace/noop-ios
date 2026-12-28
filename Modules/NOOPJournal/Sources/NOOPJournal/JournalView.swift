@@ -474,21 +474,21 @@
                         Spacer()
                     }
                     HStack {
-                        Menu {
-                            Button("Copy previous day", systemImage: "doc.on.doc") {
+                        NOOPMenu("Quick log") {
+                            NOOPOption("Copy previous day") {
                                 if let previous {
                                     review = ReviewBatch(
                                         title: "Previous answers",
                                         items: QuickReview.unanswered(book.visible, entry: draft, previous: previous))
                                 }
                             }.disabled(previous == nil)
-                            Button("Mark remaining as no", systemImage: "checkmark.circle") {
+                            NOOPOption("Mark remaining as no") {
                                 review = ReviewBatch(
                                     title: "Mark remaining as no",
                                     items: QuickReview.unanswered(book.visible, entry: draft, previous: nil))
                             }
                             ForEach(book.value.stacks.filter(\.active)) { stack in
-                                Button(stack.name, systemImage: "square.stack") {
+                                NOOPOption(stack.name) {
                                     review = ReviewBatch(title: stack.name, items: stack.items)
                                 }
                             }
