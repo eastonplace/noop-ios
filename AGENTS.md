@@ -5,15 +5,12 @@ open-source NOOP, forked at upstream 9.0.1 in July 2026. Its own version history
 
 ## Versions and releases
 
-**Next release: 2.0.4, requested by Easton on 2026-10-25.**
-This PR is stacked after the existing 2.0.3 Sleep PR82. Easton chose a separate 2.0.4 PR for
-WHOOP 4 overnight history catch-up and automatic battery refresh. Use build 256. Preserve
-all Sleep changes from PR82 and both prior What's New entries. This follow-up authorizes
-investigation, bounded root fixes, validation and a PR. It does not authorize merging,
-phone installation, live strap commands, re-pairing, database changes or publication.
-
-The prior pending-CI merge exception applied only to PR81 head 564a13d3. Normal required CI
-still applies. The shared 2.0 staging batch is closed in `docs/releases/2.0-batch.json`.
+**Current work is the owner-approved NOOP 3.0.0 rewrite, build 259.**
+Use 2.0.4 (256) as the behavior and upgrade reference. Keep the earlier entries, bundle ID,
+app group and pairing and history boundaries. Scope the new product to iPhone and WHOOP.
+See [the plan](docs/3.0/Plan.md), [the comparison](docs/3.0/Current-parity.md) and
+[module verification](Tools/ci/Module-transition.md). The historic 2.0 staging batch is closed.
+Local qualification does not authorize a phone install, strap operation, upload or release.
 
 Every PR that changes what a user sees or how the app behaves ships a version bump and a What's New entry.
 

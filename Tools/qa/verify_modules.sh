@@ -14,7 +14,7 @@ fi
 python3 -I Tools/ci/load_plan.py --base "$revision" --head "$revision" --tested-sha "$revision" \
   --event workflow_dispatch --full --output "$out/plan.json"
 python3 Tools/qa/verify_v3.py sources
-for audit in privacy_artifact_contract_audit project_hygiene_audit whats_new_release_audit test_v3_bridge; do
+for audit in privacy_artifact_contract_audit project_hygiene_audit whats_new_release_audit test_v3_bridge test_ci_packages_workflow; do
   python3 "Tools/qa/$audit.py"
 done
 python3 - "$out/plan.json" > "$out/modules" <<'PYTHON'
@@ -25,7 +25,7 @@ if plan["layout"] != "Modules" or not plan["host_packages"]:
     raise SystemExit("Missing module inventory")
 print(*plan["host_packages"], sep="\n")
 PYTHON
-export NOOP_OPEN_TIMING=1 NOOP_IMPORT_BENCHMARK=1 NOOP_SIGNAL_BENCHMARK=1
+source Tools/qa/module_benchmarks.sh
 while IFS= read -r module; do
   swift test --package-path "Modules/$module" -j 2 -Xswiftc -warnings-as-errors 2>&1 | tee "$out/$module.txt"
   python3 Tools/qa/verify_v3.py package "$module" "$out/$module.txt"
@@ -36,6 +36,7 @@ if [[ "$1" == bundle ]]; then exit 0; fi
 xcodegen generate
 xcodebuild -scheme NOOPiOS -configuration Release -destination 'generic/platform=iOS' \
   -derivedDataPath "$out/release" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee "$out/release.txt"
+python3 Tools/qa/verify_v3.py release "$out/release/Build/Products/Release-iphoneos/NOOP.app"
 for kind in native ui; do
   scheme=NOOPiOS
   if [[ "$kind" == ui ]]; then scheme=NOOPCoachUI; fi

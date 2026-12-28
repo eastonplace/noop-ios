@@ -1,0 +1,111 @@
+import Foundation
+import Observation
+import NOOPLogic
+import NOOPStorage
+import NOOPPipeline
+
+@MainActor @Observable
+final class Dashboard {
+    private(set) var data: DailyOverview?
+    @ObservationIgnored private var latestSnapshot: DailyOverview?
+    var today: DailyOverview? {
+        guard let value = latestSnapshot, value.page.key == clock.key(Date()) else { return nil }
+        return value
+    }
+    private(set) var day: Date
+    private(set) var clock: DayClock
+    private(set) var error: String?
+    private(set) var loading = false
+    private(set) var revision = 0
+    @ObservationIgnored private var sequence: UInt = 0
+    @ObservationIgnored private var read: Task<Void, Never>?
+    @ObservationIgnored private var latestDay: Date
+    var page: DayPage? { data?.page }
+    var summary: DaySummary? { data?.page.summary }
+    var current: Bool { clock.calendar.isDateInToday(day) }
+
+    init() {
+        let clock = DayClock()
+        self.clock = clock
+        let today = clock.start(of: Date())
+        day = today
+        latestDay = today
+    }
+
+    func reset() {
+        sequence &+= 1
+        read?.cancel()
+        latestSnapshot = nil
+        data = nil
+        error = nil
+        loading = false
+        let today = clock.start(of: Date())
+        day = today
+        latestDay = today
+    }
+
+    @discardableResult func rollDay() -> Bool {
+        let calendar = DayClock()
+        let today = calendar.start(of: Date())
+        if today != latestDay || clock.calendar.timeZone != calendar.calendar.timeZone {
+            let old = day
+            day = day == latestDay ? today : calendar.start(clock.key(old)) ?? today
+            latestDay = today
+            clock = calendar
+            read?.cancel()
+            sequence &+= 1
+            latestSnapshot = nil
+            data = nil
+            return true
+        }
+        return false
+    }
+
+    func select(_ date: Date, source: SourceSession?, tiles: [Measure]) {
+        let selected = min(clock.start(of: date), clock.start(of: Date()))
+        if day == selected && data != nil && error == nil { return }
+        read?.cancel()
+        sequence &+= 1
+        let request = sequence
+        loading = false
+        error = nil
+        if day != selected {
+            day = selected
+            data = nil
+        }
+        guard let source else { return }
+        read = Task { [weak self] in
+            guard let self, self.sequence == request, self.day == selected, !Task.isCancelled else { return }
+            await self.load(source, tiles: tiles)
+        }
+    }
+
+    func updateToday(_ source: SourceSession, tiles: [Measure]) async {
+        guard !current else { return }
+        let request = sequence
+        let now = Date()
+        let snapshot = try? await source.overview(for: now, clock: clock, asOf: now, tiles: tiles)
+        guard !Task.isCancelled, sequence == request, let snapshot else { return }
+        latestSnapshot = snapshot
+    }
+
+    func load(_ source: SourceSession, tiles: [Measure]) async {
+        guard !Task.isCancelled else { return }
+        let selected = day
+        sequence &+= 1
+        let request = sequence
+        loading = true
+        defer { if request == sequence { loading = false } }
+        do {
+            let next = try await source.overview(for: selected, clock: clock, asOf: Date(), tiles: tiles)
+            guard sequence == request, day == selected, !Task.isCancelled else { return }
+            data = next
+            if current { latestSnapshot = next }
+            error = nil
+            revision &+= 1
+        } catch is CancellationError { }
+        catch {
+            if sequence == request, day == selected, !Task.isCancelled { self.error = "Couldn’t read this day. Pull down to try again." }
+        }
+    }
+}

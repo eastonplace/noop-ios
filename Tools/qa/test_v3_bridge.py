@@ -1,6 +1,7 @@
 """Offline fixtures for the protected v2 to module transition."""
 import copy
 import json
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -128,6 +129,29 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify.package_results(bad, 6, 4)
 
+    def test_generated_products_are_both_iphone_only(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        bundle = Path(temp.name) / "NOOP.app"
+        widget = bundle / "PlugIns/NOOPWidgets.appex"
+        widget.mkdir(parents=True)
+        def product(target, family, build="258"):
+            info = dict(CFBundleIdentifier="com.eastonplace.noop" + (".widgets" if target == widget else ""),
+                        UIDeviceFamily=family, CFBundleSupportedPlatforms=["iPhoneOS"],
+                        CFBundleShortVersionString="3.0.0", CFBundleVersion=build)
+            (target / "Info.plist").write_bytes(plistlib.dumps(info))
+        product(bundle, [1])
+        product(widget, [1])
+        verify.release_bundle(bundle)
+        for target in (widget, bundle):
+            product(target, [1, 2])
+            with self.assertRaisesRegex(ValueError, "iPhone only"):
+                verify.release_bundle(bundle)
+            product(target, [1])
+        product(widget, [1], build="257")
+        with self.assertRaisesRegex(ValueError, "releases differ"):
+            verify.release_bundle(bundle)
+
     def test_xcresult_requires_test_identity_and_complete_counts(self):
         plan = dict(mode="full", layout="Modules", native_inventory=["safety"], ui_tests=["NOOPCoachUITests/HistoryTests/testSleep"])
         summary = dict(result="Passed", passedTests=1, totalTestCount=1, failedTests=0, skippedTests=0)
@@ -152,6 +176,8 @@ class EvidenceTests(unittest.TestCase):
         app = {item.get("id"): item.get("run", "") for item in steps("app-build.yml", "build-and-test")}
         self.assertIn("generic/platform=iOS'", app["safety"])
         self.assertIn("Verification/Tools/guard.py", app["safety"])
+        self.assertIn("verify_v3.py release", app["safety"])
+        self.assertIn("verify_v3.py release", (verify.ROOT / "Tools/qa/verify_modules.sh").read_text())
         for kind in ("native", "ui"):
             self.assertIn(f"verify_v3.py {kind}", app[kind])
         package = next(s for s in steps("swift-packages.yml", "test") if s["name"] == "Test selected package")

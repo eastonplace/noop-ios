@@ -1,5 +1,13 @@
 # Active work
 
+- [x] Connect outdoor run recording, GPS preview, split pace and time in heart rate zones. Test pauses, interrupted recordings, incomplete data, old imports and the routes to and from saved activity details.
+- [x] Restore the 7-day and 42-day Training Load comparison on Train. Align historical readings across views, mark Recovery bands on the Trends calendar and link Fitness Age and VO₂ max by date. Check limited histories and larger text.
+
+- [x] Review Today, Train, Sleep, Trends and their detail screens in the iPhone simulator. Use original activity drawings for plans and routines, reserve anatomical figures for individual exercises, and check large text, empty states, search, setup and sharing previews. See [interaction design](docs/3.0/Interaction-design.md).
+
+- [x] NOOP 3.0 local implementation for iPhone and WHOOP. New app, widgets, storage, Bluetooth, native opt-in Strava uploads and matched sync measurements. See [scope](docs/3.0/Plan.md) and [remaining differences](docs/3.0/Current-parity.md).
+- [~] Qualify NOOP 3.0 build 259 on hardware before release. Real history, signed upgrades, protected data, strap runtime, background delivery and account interactions need separate [physical and account checks](docs/3.0/Qualification.md).
+
 - [x] Repair Coach navigation and general-chat regressions: restored Quick Actions, reserved composer space, corrected source invalidation and reply-completion timing. Build 205 installed and launched on the iPhone 18 Pro. All 64 focused tests and the physical full-shell UI test passed, including a READY reply. Live personal-record coaching remains pending the app's record update. See `docs/local-coach-phone-fix-20260926.md`.
 
 - [~] Local Apple-model Coach, September 26, 2026: native screens, 14 tools, reviewed Lift plans, memory, Siri routes, voice input, and testing/reporting implemented. Current build 205 passed 64 focused tests and a real-iPhone UI test, with physical screenshots inspected. General on-device chat is verified; live personal-record coaching, WHOOP connection, Siri/voice flows, and broader parity remain open. See `docs/local-coach-phone-fix-20260926.md`; `docs/local-coach-verification-20260926.md` is historical build-204 evidence.

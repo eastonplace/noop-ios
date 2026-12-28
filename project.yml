@@ -1,76 +1,64 @@
 name: Strand
 options:
-  bundleIdPrefix: com.noopapp
   deploymentTarget:
     iOS: "17.0"
-  createIntermediateGroups: true
   groupSortPosition: top
+  createIntermediateGroups: true
   developmentLanguage: en
-
 settings:
   base:
-    MARKETING_VERSION: "2.0.4"
-    CURRENT_PROJECT_VERSION: "256"
-    SWIFT_EMIT_LOC_STRINGS: YES
+    MARKETING_VERSION: "3.0.0"
+    CURRENT_PROJECT_VERSION: "259"
+    SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    TARGETED_DEVICE_FAMILY: "1"
     DEVELOPMENT_TEAM: "479HYY24G2"
     CODE_SIGN_STYLE: Automatic
     APP_GROUP_ID: group.com.eastonplace.noop
   configs:
     Release:
       ONLY_ACTIVE_ARCH: NO
-
 packages:
-  ReceiptLiftFeature:
-    path: Packages/ReceiptLiftFeature
-  ReceiptLiftActivity:
-    path: Packages/ReceiptLiftActivity
-  CoachPresentation:
-    path: Packages/CoachPresentation
-  MarkdownUI:
-    url: https://github.com/gonzalezreal/swift-markdown-ui
-    exactVersion: 2.4.1
-  WhoopProtocol:
-    path: Packages/WhoopProtocol
-  WhoopStore:
-    path: Packages/WhoopStore
-  NoopPhase34Core:
-    path: Packages/NoopPhase34Core
-  StrandAnalytics:
-    path: Packages/StrandAnalytics
-  StrandImport:
-    path: Packages/StrandImport
-  WorkoutRouteExport:
-    path: Packages/WorkoutRouteExport
-  StrandDesign:
-    path: Packages/StrandDesign
-  OuraProtocol:
-    path: Packages/OuraProtocol
-  ZIPFoundation:
-    url: https://github.com/weichsel/ZIPFoundation.git
-    exactVersion: 0.9.20
-  GRDB:
-    url: https://github.com/groue/GRDB.swift.git
-    exactVersion: 6.29.3
+  NOOPDeviceTools:
+    path: Modules/NOOPDeviceTools
+  NOOPInsights:
+    path: Modules/NOOPInsights
+  NOOPCoach:
+    path: Modules/NOOPCoach
+  NOOPBreathe:
+    path: Modules/NOOPBreathe
+  NOOPImport:
+    path: Modules/NOOPImport
+  NOOPJournal:
+    path: Modules/NOOPJournal
+  NOOPHealth:
+    path: Modules/NOOPHealth
+  NOOPLogic:
+    path: Modules/NOOPLogic
+  NOOPPipeline:
+    path: Modules/NOOPPipeline
+  NOOPTraining:
+    path: Modules/NOOPTraining
+  NOOPStorage:
+    path: Modules/NOOPStorage
+  NOOPBluetooth:
+    path: Modules/NOOPBluetooth
+  NOOPMetrics:
+    path: Modules/NOOPMetrics
 
 targets:
   NOOPiOS:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
     sources:
-      - path: Strand
-        excludes:
-          - "Resources/LiftCatalog"
-      - path: Strand/Resources/LiftCatalog
-        type: folder
-      - path: StrandiOS
-        excludes:
-          - "Resources/Info.plist"
-          - "Resources/NOOP.entitlements"
-      - path: StrandiOSShared
+      - path: App
+        excludes: [Resources/Info.plist, Resources/NOOP.entitlements]
+      - path: Shared
+      - path: Strand/System/AppChangelog.swift
     info:
-      path: StrandiOS/Resources/Info.plist
+      path: App/Resources/Info.plist
       properties:
         CFBundleName: NOOP
         CFBundleDisplayName: NOOP
@@ -80,87 +68,63 @@ targets:
         LSApplicationCategoryType: public.app-category.healthcare-fitness
         UILaunchScreen:
           UIColorName: LaunchBackground
-        CFBundleIcons:
-          CFBundleAlternateIcons:
-            AppIcon-Navy:
-              CFBundleIconFiles: []
-              UIPrerenderedIcon: false
         NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
         CFBundleURLTypes:
           - CFBundleURLName: com.eastonplace.noop
-            CFBundleURLSchemes:
-              - noop
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-        UIBackgroundModes:
-          - bluetooth-central
-          - location
-          - fetch
-          - processing
+            CFBundleURLSchemes: [noop, com.eastonplace.noop]
+        LSApplicationQueriesSchemes: [strava]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [bluetooth-central, location, fetch, processing]
         BGTaskSchedulerPermittedIdentifiers:
-          - com.noopapp.noop.debugexport
           - com.noopapp.noop.smartalarm
-          - com.noopapp.noop.privacycleanup
           - com.noopapp.noop.historysync
           - "$(PRODUCT_BUNDLE_IDENTIFIER).rescore"
-        NSBluetoothAlwaysUsageDescription: "NOOP connects directly to your WHOOP strap over Bluetooth to read heart rate, R-R intervals, battery, and sensor data locally on your iPhone. Nothing leaves your device."
-        NSLocationWhenInUseUsageDescription: "NOOP records your route during an outdoor workout to show distance, pace, and a map, and keeps recording while the screen is off. Routes stay on your device unless you choose to share or export them."
-        NSHealthShareUsageDescription: "NOOP reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device."
-        NSHealthUpdateUsageDescription: "NOOP writes the metrics it computes from your strap back into Apple Health, on-device and only when you allow it."
-        NSMicrophoneUsageDescription: "NOOP uses your microphone only when you tap a microphone in Coach or Journal. Speech is transcribed on this iPhone."
-        NSSpeechRecognitionUsageDescription: "NOOP transcribes Coach questions and journal entries on this iPhone. It does not send recordings to a speech server."
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
-        UIFileSharingEnabled: true
-        LSSupportsOpeningDocumentsInPlace: true
+        NSBluetoothAlwaysUsageDescription: "NOOP uses Bluetooth to connect to your WHOOP, read your sensors and set wake alarms."
+        NSLocationWhenInUseUsageDescription: "Record a GPS route during outdoor workouts, including when your iPhone is locked."
+        NSHealthShareUsageDescription: "Read the Apple Health activity, body measurements, vitals, water and caffeine you select for daily totals and private history review on this iPhone."
+        NSHealthUpdateUsageDescription: "Save selected WHOOP measurements, workouts and routes to Apple Health."
+        NSMicrophoneUsageDescription: "Dictate a journal entry or a question for Coach."
+        NSSpeechRecognitionUsageDescription: "Transcribe journal entries and Coach questions on this iPhone."
     entitlements:
-      path: StrandiOS/Resources/NOOP.entitlements
+      path: App/Resources/NOOP.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.background-delivery: true
         com.apple.developer.healthkit.access: []
-        com.apple.security.application-groups:
-          - $(APP_GROUP_ID)
+        com.apple.security.application-groups: ["$(APP_GROUP_ID)"]
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.eastonplace.noop
         PRODUCT_NAME: NOOP
         PRODUCT_MODULE_NAME: NOOP
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         GENERATE_INFOPLIST_FILE: NO
-        TARGETED_DEVICE_FAMILY: "1"
-        SWIFT_VERSION: "6.0"
-        SWIFT_EMIT_LOC_STRINGS: YES
-        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     dependencies:
-      - package: WhoopProtocol
-      - package: WhoopStore
-      - package: NoopPhase34Core
-      - package: OuraProtocol
-      - package: StrandAnalytics
-      - package: StrandImport
-      - package: WorkoutRouteExport
-      - package: StrandDesign
-      - package: ReceiptLiftFeature
-      - package: CoachPresentation
-      - package: MarkdownUI
-      - package: ZIPFoundation
-      - package: GRDB
+      - package: NOOPLogic
+      - package: NOOPStorage
+      - package: NOOPHealth
+      - package: NOOPJournal
+      - package: NOOPImport
+      - package: NOOPBreathe
+      - package: NOOPCoach
+      - package: NOOPDeviceTools
+      - package: NOOPInsights
+      - package: NOOPPipeline
+      - package: NOOPTraining
+      - package: NOOPBluetooth
+      - package: NOOPMetrics
       - target: NOOPiOSWidgets
-
   NOOPiOSWidgets:
     type: app-extension
     platform: iOS
-    deploymentTarget: "17.0"
     sources:
-      - path: StrandiOSWidgets
-        excludes:
-          - "Info.plist"
-          - "NOOPWidgets.entitlements"
-      - path: StrandiOSShared
+      - path: Extension
+        excludes: [Info.plist, NOOPWidgets.entitlements]
+      - path: Shared
     info:
-      path: StrandiOSWidgets/Info.plist
+      path: Extension/Info.plist
       properties:
         CFBundleDisplayName: NOOP
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
@@ -169,85 +133,60 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
-      path: StrandiOSWidgets/NOOPWidgets.entitlements
+      path: Extension/NOOPWidgets.entitlements
       properties:
-        com.apple.security.application-groups:
-          - $(APP_GROUP_ID)
+        com.apple.security.application-groups: ["$(APP_GROUP_ID)"]
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.eastonplace.noop.widgets
         PRODUCT_NAME: NOOPWidgets
         GENERATE_INFOPLIST_FILE: NO
-        TARGETED_DEVICE_FAMILY: "1"
-        SWIFT_VERSION: "6.0"
-        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) NOOP_WIDGET"
     dependencies:
-      - package: ReceiptLiftActivity
-      - package: StrandDesign
-      - package: NoopPhase34Core
-
+      - package: NOOPLogic
   NOOPiOSTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "17.0"
-    sources:
-      - StrandiOSTests
+    sources: [Tests/Native]
     dependencies:
-      - package: ReceiptLiftFeature
-      - package: ReceiptLiftActivity
       - target: NOOPiOS
-      - package: StrandDesign
-      - package: StrandAnalytics
-      - package: WhoopProtocol
-      - package: WorkoutRouteExport
-      - package: WhoopStore
-      - package: NoopPhase34Core
-      - package: OuraProtocol
-      - package: ZIPFoundation
-      - package: GRDB
+      - package: NOOPLogic
+      - package: NOOPStorage
+      - package: NOOPJournal
+      - package: NOOPPipeline
+      - package: NOOPTraining
+      - package: NOOPBluetooth
+      - package: NOOPMetrics
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.eastonplace.noop.iostests
-        SWIFT_VERSION: "6.0"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/NOOP.app/NOOP"
         BUNDLE_LOADER: "$(TEST_HOST)"
-        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
-
   NOOPCoachUITests:
     type: bundle.ui-testing
     platform: iOS
-    deploymentTarget: "17.0"
-    sources:
-      - StrandiOSUITests
+    sources: [Tests/UI]
     dependencies:
       - target: NOOPiOS
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.eastonplace.noop.coachuitests
-        SWIFT_VERSION: "6.0"
-        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         TEST_TARGET_NAME: NOOPiOS
 
-  NOOPLiftPreview:
-    type: application
-    platform: iOS
-    deploymentTarget: "17.0"
-    sources:
-      - Tools/LiftPreviewApp
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.eastonplace.noop.liftpreview
-        GENERATE_INFOPLIST_FILE: YES
-        TARGETED_DEVICE_FAMILY: "1"
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_NSSupportsLiveActivities: YES
-    dependencies:
-      - package: ReceiptLiftFeature
-
 schemes:
+  NOOPiOS:
+    build:
+      targets:
+        NOOPiOS: all
+        NOOPiOSWidgets: all
+    test:
+      config: Debug
+      targets: [NOOPiOSTests]
   NOOPCoachUI:
     build:
       targets:
@@ -255,29 +194,8 @@ schemes:
         NOOPCoachUITests: [test]
     test:
       config: Debug
-      targets:
-        - NOOPCoachUITests
-  NOOPiOS:
-    build:
-      targets:
-        NOOPiOS: all
-        NOOPiOSWidgets: all
-    run:
-      config: Debug
-    test:
-      config: Debug
-      targets:
-        - NOOPiOSTests
+      targets: [NOOPCoachUITests]
   NOOPiOSWidgets:
     build:
       targets:
         NOOPiOSWidgets: all
-    run:
-      config: Debug
-
-  NOOPLiftPreview:
-    build:
-      targets:
-        NOOPLiftPreview: all
-    run:
-      config: Debug

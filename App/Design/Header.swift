@@ -1,0 +1,184 @@
+import SwiftUI
+import NOOPLogic
+
+struct DayHeader: View {
+    @Environment(Hub.self) private var hub
+    let tab: SectionTab
+    var body: some View {
+        let day = hub.dashboard.day
+        let date = day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        HStack(alignment: .center, spacing: 8) {
+            Button {
+                hub.panel = .calendar
+            } label: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        title
+                        stamp(date).fixedSize()
+                    }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                        stamp(date)
+                    }
+                }.frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(tab.name), \(date)")
+            .accessibilityHint("Choose a day")
+            .accessibilityIdentifier("\(tab.rawValue).dateButton")
+            .accessibilityAdjustableAction { direction in
+                hub.select(hub.clock.shifted(day, by: direction == .increment ? 1 : -1))
+            }
+            Spacer(minLength: 0)
+            if tab == .trends {
+                Button { hub.panel = .share } label: {
+                    Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .regular))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("Share trends").accessibilityIdentifier("trends.share")
+            } else {
+                BatteryStatus()
+            }
+            ProfileButton()
+        }
+        .padding(.top, 4)
+        .foregroundStyle(.primary)
+        .gesture(DragGesture(minimumDistance: 45).onEnded { gesture in
+            let delta = gesture.translation
+            if abs(delta.width) > abs(delta.height) * 2 {
+                hub.select(hub.clock.shifted(day, by: delta.width > 0 ? -1 : 1))
+            }
+        })
+        if !hub.dashboard.current {
+            HStack {
+                Button { hub.select(hub.clock.shifted(day, by: -1)) } label: {
+                    Label("Previous day", systemImage: "chevron.left").labelStyle(.iconOnly).frame(width: 44, height: 44)
+                }
+                Spacer()
+                Button { hub.select(Date()) } label: {
+                    Text("Back to today").font(.subheadline.weight(.medium))
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                Spacer()
+                Button { hub.select(hub.clock.shifted(day, by: 1)) } label: {
+                    Label("Next day", systemImage: "chevron.right").labelStyle(.iconOnly).frame(width: 44, height: 44)
+                }
+            }.sectionRule(4)
+        }
+    }
+
+    private var title: some View {
+        Text(tab.name).font(.title.weight(.medium)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    private func stamp(_ date: String) -> some View {
+        HStack(spacing: 4) {
+            Text(date).font(.caption.weight(.medium))
+            Image(systemName: "chevron.down").font(.caption2.weight(.medium))
+        }.foregroundStyle(hub.dashboard.current ? Palette.soft : Palette.ink)
+    }
+}
+
+private struct ProfileButton: View {
+    @Environment(Hub.self) private var hub
+    var body: some View {
+        Button { hub.panel = .settings } label: {
+            Portrait(diameter: 29)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("Profile and settings").accessibilityIdentifier("app.settings")
+    }
+}
+
+struct Portrait: View {
+    @Environment(Hub.self) private var hub
+    let diameter: CGFloat
+    var body: some View {
+        ZStack {
+            if let image = hub.preferences.portrait {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if let initial = hub.preferences.value.title.first(where: { !$0.isWhitespace }) {
+                Text(String(initial).uppercased()).font(.system(size: diameter * 0.46, weight: .medium))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            } else {
+                Image("NOOPMark").resizable().scaledToFit().frame(width: diameter * 0.72)
+            }
+        }
+        .frame(width: diameter, height: diameter)
+        .clipShape(.circle)
+        .overlay(Circle().strokeBorder(Palette.faint, lineWidth: 1))
+        .accessibilityHidden(true)
+    }
+}
+
+/// A cached level is useful only while its reading is current. Both the
+/// header and the device page should lose the live label at the same time.
+struct FreshBattery<Content: View>: View {
+    let wrist: Wrist
+    @ViewBuilder var content: (Int?) -> Content
+
+    var body: some View {
+        if let stamp = wrist.batteryAt, wrist.bandLevel(at: Date()) != nil {
+            // Redraw only for the reading and its expiry, with no repeating timer.
+            TimelineView(.explicit([stamp, stamp.addingTimeInterval(BandBattery.lifetime)])) { context in
+                content(wrist.bandLevel(at: max(context.date, Date())))
+            }
+        } else {
+            content(nil)
+        }
+    }
+}
+
+private struct BatteryStatus: View {
+    @Environment(Hub.self) private var hub
+    var body: some View {
+        FreshBattery(wrist: hub.wrist) { level in
+            status(hub.wrist, value: level)
+        }
+    }
+
+    private func status(_ wrist: Wrist, value: Int?) -> some View {
+        let available = wrist.connected
+        return Button { hub.panel = .device } label: {
+            HStack(spacing: 5) {
+                if let value {
+                    ChargeLevel(level: value).frame(width: 23, height: 11)
+                        .foregroundStyle(available ? (value <= 15 ? Palette.orange : Palette.ink) : Palette.soft)
+                    Text("\(value)%").font(.caption.weight(.medium)).monospacedDigit()
+                } else {
+                    Text(wrist.paired ? "WHOOP" : "Pair").font(.caption.weight(.medium))
+                        .foregroundStyle(available ? Palette.ink : Palette.soft)
+                }
+                if wrist.busy { ProgressView().controlSize(.mini) }
+                else if !available && wrist.paired { Circle().fill(Palette.orange).frame(width: 6, height: 6) }
+            }
+            .padding(.horizontal, 6).frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel("WHOOP, \(wrist.state)" + (value.map { ", battery \($0) percent" } ?? ""))
+        .accessibilityIdentifier("app.battery")
+    }
+}
+
+struct DateSelector: View {
+    @Environment(Hub.self) private var hub
+    @Environment(\.dismiss) private var dismiss
+    @State private var date = Date()
+    var body: some View {
+        VStack(spacing: 16) {
+            DatePicker("Day", selection: $date, in: ...Date(), displayedComponents: .date)
+                .labelsHidden().datePickerStyle(.graphical)
+            HStack {
+                Button { hub.select(Date()); dismiss() } label: {
+                    Text("Today").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }.accessibilityIdentifier("today.calendar.todayButton")
+                Spacer()
+                Button("Show day") { hub.select(date); dismiss() }.buttonStyle(PrimaryStyle(compact: true))
+            }
+        }
+        .padding(.horizontal, 20)
+        .navigationTitle("Choose a day").navigationBarTitleDisplayMode(.inline)
+        .toolbar { CloseButton() }
+        .onAppear { date = hub.dashboard.day }
+    }
+}

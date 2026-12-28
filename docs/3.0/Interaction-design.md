@@ -1,0 +1,61 @@
+# NOOP interaction design
+
+## Identity
+
+The N and P join around an open counter. The two white strokes form one silhouette with no gradients, shadows or baked-in corner radius. The SVG in `NOOPMark.imageset` is the source for the black 1024 px home icon, onboarding and About. The middle optical proof was selected for this build. The 29 pt and 60 pt versions use the same geometry. Inspect both whenever the cuts change. iOS supplies its own masking and appearances, as described in [Apple’s app icon guidance](https://developer.apple.com/design/human-interface-guidelines/app-icons).
+
+To regenerate the opaque RGB asset with librsvg 2.62.1 from the repository root, run
+
+```sh
+rsvg-convert -b black --page-width 1024 --page-height 1024 --left 94 --top 315 --width 834 App/Resources/Assets.xcassets/NOOPMark.imageset/NOOPMark.svg -o App/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png
+sips -g hasAlpha -g pixelWidth -g pixelHeight App/Resources/Assets.xcassets/AppIcon.appiconset/icon_1024.png
+```
+
+## Decisions from shipping apps
+
+| Product and source | What matters in NOOP | Check |
+| --- | --- | --- |
+| [Flighty, Ryan Jones](https://developer.apple.com/news/?id=970ncww4) | Show the useful number first. Keep the sample time visible and make a lost connection an explicit state. | Compare an active reading, off-wrist and a suspended app. No decorative trace or inferred progress when data stops. |
+| [SmartGym and Citymapper on Dynamic Island](https://developer.apple.com/news/?id=mis6swzt) | The current task determines what gets scarce screen space. A rest countdown takes priority over workout elapsed time, which remains visible. | Test a long exercise name, pause, resume, add 15 seconds and skip. Compact views still need to make sense without expansion. |
+| [Hevy’s logging workflow](https://www.hevyapp.com/features/track-workouts/) | Lift uses the last set as a reference and leaves weight and reps directly editable. Save once, start rest, keep the next set within reach. | Check one-handed entry, corrections, switching exercise and resuming a paused session. |
+| [Gentler Streak’s team](https://developer.apple.com/news/?id=3m0ht22s) | Explain variation in personal context. Missing sleep and low scores have distinct states. | Never turn an unavailable value into zero or imply an automatic estimate is a medical conclusion. |
+| [Things Quick Find](https://culturedcode.com/things/support/articles/2803584/) | Search doubles as navigation. Use the names people see on screen, along with familiar terms. | In Settings, search the visible label for a deep page. Clear search and return using the back gesture. |
+| [Linear’s mobile team](https://linear.app/now/linear-liquid-glass) | Favor quick feedback, native gestures and legible controls over effects. NOOP uses solid surfaces and small symbols inside larger touch areas. | Tap, cancel, swipe back, increase text size and try Reduce Motion. Verify that no hidden tab receives the tap. |
+
+## Activity drawings
+
+A planned workout, saved routine or whole session uses an object associated with the activity. The program has 39 workout choices, including Other. Three equipment variations distinguish upper, lower and full-body routines. In Lift, use the existing anatomical illustrations only when a named exercise is visible, such as when checking a set or opening instructions. Keep the transparent edges against black.
+
+- The 48-point originals live in [Activities.xcassets](../../Modules/NOOPLogic/Sources/NOOPLogic/Resources/Activities.xcassets). They retain vector detail and use original rendering. The same package supplies the app and widget.
+- [SportArtwork](../../Modules/NOOPLogic/Sources/NOOPLogic/SportArtwork.swift) matches the recorded activity first. Only strength work can use the name of the routine as a hint. Unknown titles get a neutral waveform. The name never changes a saved sport, score, GPS setting or destination.
+- Let the name and time wrap before sacrificing a usable control. Decorative drawings leave the VoiceOver order to the text. At large sizes, an agenda row can drop the art to free space. The four tab drawings are paths on a separate 22-point grid with a cached outline and selected state.
+- Inspect a plan in Today, Train, Schedule and Set up. Try one day with two plans, a custom name, a blank library and the largest supported text sizes. In the picker, filter by equipment, clear the filter, open instructions and add a movement. Re-selecting the same sport must keep the user's route choice.
+
+## Motion and interruptions
+
+Follow [Apple’s motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion) and the native interaction examples in [Designing Fluid Interfaces](https://developer.apple.com/videos/play/wwdc2018/803/). Keep the selected date, action target and unit stable. Never replay an entrance animation on every sample. A chart cursor updates independently of the underlying day, and an edit should be interruptible without losing a draft. Press-and-hold actions require an accessible way to complete them.
+
+The tab bar keeps both symbol and text weights ready. Selection changes their visibility and exposes a single accessible button per tab. This preserves the lighter inactive labels while avoiding repeated symbol and text layout on every change. Compare rapid taps, keyboard focus and the selected trait after a date change. Measure the whole trip with the [same-history tests](Qualification.md#same-history-measurements).
+
+## Surfaces outside the app
+
+Open the widget and Live Activity previews from Settings to inspect the same views with synthetic readings. The examples are fixed snapshots. The controls in a preview never start a workout, publish a reading, write a permission or request a system authorization.
+
+[Apple’s widget designers](https://developer.apple.com/videos/play/wwdc2020/10103/) and [Live Activities guidance](https://developer.apple.com/design/human-interface-guidelines/live-activities) emphasize one useful glance, with more context at larger sizes. A widget is a time-stamped snapshot. Keep scores, recent vitals and the local Coach brief separately permissioned. The preview and locked states cannot display the owner’s readings. A source change invalidates the previous widget grant before another source can publish.
+
+ActivityKit handles the ticking clocks. NOOP submits measured values with a deadline. When iOS suspends NOOP, [the system controls presentation and delivery](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities). Verify expiry on hardware under Low Power Mode and while locked. Simulator gallery layouts are a development aid. They do not establish WidgetKit delivery reliability.
+
+## Recording and reviewing an outdoor run
+
+The timer stays first. Distance, average pace and GPS accuracy share a row. The current zone sits next to heart rate. Pausing switches to the recorded average and peak. A pulse expires after eight seconds in a workout. Pausing, losing GPS or losing contact never creates a new value.
+
+One strip covers observed time. Drag horizontally or tap the strip to inspect a zone. Tap the legend to reach even a short segment, or adjust the strip with VoiceOver. Vertical movement still scrolls the page. The highlighted trace uses the recording’s maximum heart rate when available. Missing time stays outside the bar. Whole seconds across the legend sum to the observed clock. The stored measurements keep their fractional precision. Imported WHOOP percentages remain separate and estimated.
+
+Review shows active time, distance, pace and pulse before saving. The saved receipt adds a local route drawing and access to the full workout. Only opening the map requests the basemap. The ordinary receipt image omits precise locations. Route export is a separate action. The full view changes identity with the workout so a previous file, map or deletion prompt cannot cross over to another run. Test a GPS-off start, a paused gap, a poor fix and a partial final split in both units.
+
+## Interpreting longer trends
+
+- **Training load** is on Train just below the plan. The blue line shows 7-day load, the dashed line shows 42-day load and the bars show daily strain. Drag to read one date. The next-day slider starts at the selected day’s baseline and changes a local projection only. The comparison needs 14 measured days. A gap of three days restarts the count.
+- **Customize Today** can add the 7-day value. It opens the same comparison as Train. The dashboard shares its projection only for the current library, source generation, day, time zone and data revision. When unpinned, Today skips the longer read.
+- **Fitness age and VO₂ max** use one 90-day axis. Drag either series to read both values on a single civil date. Missing values stay blank. The age scale compares to the profile age on that date. VO₂ max shading shows the middle 80% of available estimates once there are ten. Historical estimates remain saved even when the profile changes.
+- **Recovery calendar** days use the same bands as Recovery. With Differentiate Without Color, width also encodes the band. Other readings use their own color. Keep every date available to assistive technology in this bounded, 35-day view. A lazy layout hid offscreen dates in testing.

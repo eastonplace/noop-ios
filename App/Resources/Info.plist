@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AppGroupIdentifier</key>
+	<string>$(APP_GROUP_ID)</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.noopapp.noop.smartalarm</string>
+		<string>com.noopapp.noop.historysync</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).rescore</string>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>NOOP</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>NOOP</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.eastonplace.noop</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>noop</string>
+				<string>com.eastonplace.noop</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.healthcare-fitness</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>strava</string>
+	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>NOOP uses Bluetooth to connect to your WHOOP, read your sensors and set wake alarms.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Read the Apple Health activity, body measurements, vitals, water and caffeine you select for daily totals and private history review on this iPhone.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Save selected WHOOP measurements, workouts and routes to Apple Health.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Record a GPS route during outdoor workouts, including when your iPhone is locked.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dictate a journal entry or a question for Coach.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Transcribe journal entries and Coach questions on this iPhone.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+		<string>location</string>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+</dict>
+</plist>
