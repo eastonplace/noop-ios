@@ -15,83 +15,68 @@ private struct DialPress: ButtonStyle {
 struct Scores: View {
     @Environment(Hub.self) private var hub
     @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .caption2) private var iconSize: CGFloat = 8
     private let metrics = [Measure.sleep, .recovery, .strain]
     let target: Double?
-
-    private func color(_ key: Measure) -> Color {
-        key == .sleep ? .white : key.color(for: score(key))
-    }
-
-    private func score(_ key: Measure) -> Double? {
-        let value = hub.dashboard.summary?.read(key)
-        if key == .strain, let estimate = hub.dashboard.currentStrain { return estimate }
-        return key == .recovery ? RecoveryBand.percent(value).map(Double.init) : value
-    }
 
     var body: some View {
         if type.isAccessibilitySize {
             VStack(spacing: 12) {
                 ForEach(metrics) { key in
-                    action(key) {
-                        HStack(spacing: 16) {
-                            ring(key).frame(width: 84)
-                            caption(key, centered: false)
-                            Spacer()
-                            Chev()
-                        }
-                    }
+                    tile(key)
                 }
             }
         } else {
-            HStack(alignment: .bottom, spacing: 16) {
+            HStack(alignment: .bottom, spacing: 18) {
                 ForEach(metrics) { key in
-                    action(key) {
-                        VStack(spacing: 10) {
-                            ring(key)
-                            caption(key)
+                    tile(key)
+                        .containerRelativeFrame(.horizontal) { span, _ in
+                            let side = max(0, span - 2 * (16 + 18)) / 3.18
+                            return key == .recovery ? side * 1.18 : side
+                        }
+                }
+            }
+        }
+    }
+
+    private func tile(_ key: Measure) -> some View {
+        let saved = hub.dashboard.summary?.read(key)
+        let value = key == .strain ? hub.dashboard.currentStrain ?? saved : saved
+        let score = key == .recovery ? RecoveryBand.percent(value).map(Double.init) : value
+        let tint: Color = key == .sleep ? .white : key.color(for: score)
+        let stacked = !type.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
+        return Button { open(key) } label: {
+            layout {
+                if stacked {
+                    Color.clear.aspectRatio(1, contentMode: .fit).overlay {
+                        GeometryReader { geometry in
+                            ScoreDial(metric: key, value: score, units: hub.units, size: geometry.size.width,
+                                      color: tint)
                         }
                     }
+                } else {
+                    ScoreDial(metric: key, value: score, units: hub.units, size: 84, color: tint)
                 }
-            }.padding(.vertical, 4)
-        }
-    }
-
-    private func action<Content: View>(_ key: Measure, @ViewBuilder content: () -> Content) -> some View {
-        Button { open(key) } label: { content().contentShape(.rect) }
-            .buttonStyle(DialPress()).accessibilityLabel(label(key, score(key)))
-            .accessibilityIdentifier("today.\(key.rawValue)")
-    }
-
-    private func caption(_ key: Measure, centered: Bool = true) -> some View {
-        VStack(alignment: centered ? .center : .leading, spacing: 3) {
-            HStack(spacing: 5) {
-                Image(systemName: key == .sleep ? "moon.fill" : key == .strain ? "bolt.fill" : "heart.fill")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(color(key))
-                    .accessibilityHidden(true)
-                Text(key.label).font(.subheadline.weight(.medium))
-            }
-            Text(detail(key, score(key))).font(.footnote).monospacedDigit().foregroundStyle(Palette.soft)
-        }.lineLimit(type.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
-    }
-
-    private func ring(_ key: Measure) -> some View {
-        let value = score(key)
-        let tint = color(key)
-        return Color.clear.aspectRatio(1, contentMode: .fit).overlay {
-            GeometryReader { geometry in
-                let size = geometry.size.width
-                ZStack {
-                    Arc(value: value, metric: key, color: tint, width: size * 0.058)
-                    Text(hub.units.value(value, key))
-                        .font(.system(size: size * (key == .strain && !hub.units.strain100 ? 0.265 : 0.32),
-                                      weight: .regular, design: .rounded))
-                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
-                        .foregroundStyle(value == nil ? Palette.soft : .white)
-                        .padding(.horizontal, size * 0.10)
+                VStack(alignment: stacked ? .center : .leading, spacing: 4) {
+                    HStack(spacing: 5) {
+                        Image(systemName: key == .sleep ? "moon.fill" : key == .recovery ? "heart.fill" : "bolt.fill")
+                            .font(.system(size: iconSize, weight: .medium))
+                            .foregroundStyle(tint)
+                            .accessibilityHidden(true)
+                        Text(key.label).font(.subheadline.weight(.medium))
+                    }
+                    Text(detail(key, score)).font(.footnote).monospacedDigit().foregroundStyle(Palette.soft)
                 }
-            }
-        }
+                .lineLimit(stacked ? 1 : nil).minimumScaleFactor(0.72)
+                .fixedSize(horizontal: false, vertical: true)
+                if !stacked {
+                    Spacer()
+                    Chev()
+                }
+            }.contentShape(Rectangle())
+        }.buttonStyle(DialPress())
+        .accessibilityLabel(label(key, score)).accessibilityIdentifier("today.\(key.rawValue)")
     }
 
     private func detail(_ key: Measure, _ n: Double?) -> String {
@@ -112,36 +97,5 @@ struct Scores: View {
     private func open(_ metric: Measure) {
         if metric == .sleep { hub.tab = .sleep }
         else { hub.panel = .measure(metric) }
-    }
-}
-
-private struct Arc: View {
-    let value: Double?
-    let metric: Measure
-    let color: Color
-    let width: CGFloat
-
-    var body: some View {
-        let progress = min(1, max(0, (value ?? 0) / (metric == .strain ? 21 : 100)))
-        ZStack {
-            Circle().stroke(color.opacity(value == nil ? 0.32 : 0.16),
-                            style: StrokeStyle(lineWidth: width, dash: value == nil ? [3, 6] : []))
-            if progress > 0 {
-                Circle().trim(from: 0, to: progress)
-                    .stroke(AngularGradient(colors: [color.opacity(metric == .sleep ? 1 : 0.54), color, color],
-                                            center: .center, startAngle: .zero, endAngle: .degrees(360 * progress)),
-                            style: StrokeStyle(lineWidth: width, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-        }.padding(width * 1.12)
-        .overlay {
-            if progress > 0 {
-                let line = width * 0.21
-                Circle().trim(from: 0, to: progress)
-                    .stroke(color.opacity(0.84), style: StrokeStyle(lineWidth: line, lineCap: .round))
-                    .padding(line / 2)
-                    .rotationEffect(.degrees(-90))
-            }
-        }
     }
 }
