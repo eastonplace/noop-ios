@@ -10,7 +10,7 @@ enum AppChangelog {
     /// MARKETING_VERSION) instead of a third hand-maintained copy that drifted; the literal is only the
     /// fallback outside an app bundle. Add the matching entry to `releases` when the version changes.
     static let currentVersion: String =
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.0.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.1.0"
 
     struct Release: Identifiable {
         let version: String
@@ -48,6 +48,13 @@ enum AppChangelog {
 
     /// Newest first. This fork's releases come first; add one for every version bump (see AGENTS.md).
     static let releases: [Release] = [
+        .fork("3.1.0", "Your training week", "December 2026", [
+            Feature("circle.circle", .accent, "Today’s training", "See finished workouts first and what’s left to do."),
+            Feature("calendar", .strain, "Build a plan", "Set lift and cardio time for each day of the week."),
+            Feature("checkmark.circle", .accent, "Flexible lifts", "A different lift can still complete today’s plan."),
+            Feature("waveform.path.ecg", .heart, "Workout strain", "See how moderate sessions and logged sets count."),
+            Feature("figure.run", .strain, "Strava setup", "Connect once and choose what to share."),
+        ]),
         .fork("3.0.1", "Smoother refresh", "December 2026", [
             Feature("hand.draw", .accent, "Pull to refresh", "Pull until the ring closes, then release."),
             Feature("battery.75percent", .accent, "WHOOP sync", "Tap the battery for transfer details as your strap syncs."),

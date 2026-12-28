@@ -18,6 +18,7 @@ final class Dashboard {
     private(set) var error: String?
     private(set) var loading = false
     private(set) var revision = 0
+    private(set) var currentStrain: Double?
     private(set) var stressFailed = false
     private(set) var legacyStress: [StressPoint]?
     var hourlyStress: [StressPoint] { page?.report?.stressHistory ?? (needsHourlyStress ? legacyStress ?? [] : []) }
@@ -43,7 +44,7 @@ final class Dashboard {
     }
 
     func reset() {
-        clearStress()
+        clearEstimates()
         sequence &+= 1
         read?.cancel()
         latestSnapshot = nil
@@ -67,7 +68,7 @@ final class Dashboard {
             sequence &+= 1
             latestSnapshot = nil
             data = nil
-            clearStress()
+            clearEstimates()
             return true
         }
         return false
@@ -82,7 +83,7 @@ final class Dashboard {
         loading = false
         error = nil
         if day != selected {
-            clearStress()
+            clearEstimates()
             day = selected
             data = nil
         }
@@ -102,7 +103,8 @@ final class Dashboard {
         latestSnapshot = snapshot
     }
 
-    private func clearStress() {
+    private func clearEstimates() {
+        currentStrain = nil
         legacyStress = nil
         stressFailed = false
     }
@@ -125,6 +127,13 @@ final class Dashboard {
         }
     }
 
+    func readCurrentStrain(from source: SourceSession, options: DailyOptions) async {
+        let request = sequence, selected = day
+        let estimate = try? await source.currentStrain(for: selected, now: Date(), options: options)
+        guard !Task.isCancelled, request == sequence, selected == day, current else { return }
+        currentStrain = estimate
+    }
+
     func load(_ source: SourceSession, tiles: [Measure]) async {
         guard !Task.isCancelled else { return }
         let selected = day
@@ -136,7 +145,8 @@ final class Dashboard {
             let next = try await source.overview(for: selected, clock: clock, asOf: Date(), tiles: tiles)
             guard sequence == request, day == selected, !Task.isCancelled else { return }
             data = next
-            if !needsHourlyStress { clearStress() }
+            currentStrain = nil
+            if !needsHourlyStress { clearEstimates() }
             if current { latestSnapshot = next }
             error = nil
             revision &+= 1

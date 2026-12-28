@@ -67,3 +67,7 @@ NOOP contains no WHOOP proprietary code, binaries, firmware, logos, or assets, a
 performs no DRM circumvention. It operates only with the user's own device and data.
 NOOP is **not a medical device**; all metrics (HR, HRV, recovery, strain, sleep,
 SpO₂, temperature) are approximations and not clinically validated.
+
+### Strava
+
+The unmodified orange Connect with Strava button and Compatible with Strava artwork come from the [Strava API brand kit](https://developers.strava.com/guidelines/). Strava owns its marks. NOOP is an independent integration.

@@ -32,3 +32,7 @@ The installation-bound Keychain entry uses AfterFirstUnlockThisDeviceOnly. A fre
 Exercise RunSharingTests, StravaAuthTests, StravaUploadTests, StravaDeliveryTests, SharingTests and TreadmillTests. The tests use synthetic data, a temporary store, isolated transport and mock credentials. They do not establish acceptance by Strava.
 
 On a separately authorized test account and iPhone, verify app-installed and web callbacks, cancel, denied scope, one private treadmill run with distance only, an outdoor run with no route, a separate opt-in route, lock and relaunch while offline, and revocation. Check final visibility, one activity per run, elapsed and moving time, distance, absent fields, and actual retry behavior. Avoid using a home route or exposing screenshots of credentials. See [Strava developer policy](https://www.strava.com/legal/api_policy) and [API agreement](https://www.strava.com/legal/api) before any wider release.
+
+### Build 261
+
+The registration link and the unmodified [Strava button and compatibility mark](https://developers.strava.com/guidelines/) are part of Settings. Strava documents a client secret for both the authorization-code exchange and refresh. A shared registration would remove per-athlete entry but requires server-side secret handling and appropriate athlete access. No credentials or server are bundled.

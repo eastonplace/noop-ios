@@ -49,9 +49,12 @@ struct TrainingIndex: Codable, Sendable, Equatable {
             let insertion = summaries.firstIndex { $0.start < summary.start } ?? summaries.endIndex
             summaries.insert(summary, at: insertion)
         }
+        guard !plans.contains(where: { $0.completedID == record.id }) else { return }
         if let planID, let index = plans.firstIndex(where: { $0.id == planID }),
             plans[index].matches(sport: record.sport, routineID: record.routineID) {
             plans[index].completedID = record.id
+        } else if planID == nil, record.reviewedLegacyWorkout != true {
+            match(TrainingSummary(record), routineID: record.routineID, calendar: .current)
         }
     }
 
@@ -64,6 +67,8 @@ struct TrainingIndex: Codable, Sendable, Equatable {
             guard previous.id == plan.id, let i = plans.firstIndex(of: previous) else { return false }
             guard previous.completedID == nil else { return false }
             plans[i] = plan
+            plans[i].blockID = previous.blockID
+            plans[i].minutes = previous.minutes
         } else {
             guard !plans.contains(where: { $0.id == plan.id }) else { return false }
             plans.append(plan)

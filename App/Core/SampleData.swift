@@ -162,6 +162,22 @@ enum SampleData {
                 }
                 try await pulse(source, start: date, until: cutoff, key: key)
             }
+            if current, state == "hybrid" {
+                let finish = min(now, date.addingTimeInterval(12 * 3600))
+                let start = finish.addingTimeInterval(-45 * 60)
+                if start >= date {
+                    var lift = TrainingRecord(id: UUID(), title: "Full body", sport: "Strength", start: start,
+                        end: finish, averageBPM: 116, maxBPM: 149, isLift: true)
+                    lift.sets = (0..<8).compactMap { i in
+                        TrainingSet.imported(exercise: i < 4 ? "Bench press" : "Squat", kg: 55, reps: 8,
+                            rpe: 8, warmup: false, at: start.addingTimeInterval(Double(i * 300)), note: "")
+                    }
+                    lift.strain = 8.4
+                    try await source.record(lift)
+                    try await source.set(nil, in: "finished", for: lift.id.uuidString)
+                }
+                continue
+            }
             if index >= -30 && index.isMultiple(of: 2) && !(current && (signals || withRun || state == "live-run")) {
                 let begin = date.addingTimeInterval(10 * 3600 + 19 * 60)
                 let stop = begin.addingTimeInterval(2472)
@@ -192,7 +208,9 @@ enum SampleData {
                                            day: Date, clock: DayClock) async throws {
         await model.restore()
         guard model.isReady else { return }
-        if state == "live-run" {
+        if state == "hybrid" {
+            await model.prepareHybridWeek(day, calendar: clock.calendar)
+        } else if state == "live-run" {
             let id: UUID
             if let data = try await source.data(in: "preview", for: "active-run") {
                 // Respect a paused draft, a completed save or an explicit discard.

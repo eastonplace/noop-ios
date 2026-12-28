@@ -1,5 +1,6 @@
 import SwiftUI
 import NOOPLogic
+import NOOPMetrics
 import NOOPTraining
 import NOOPPipeline
 import NOOPStorage
@@ -32,6 +33,12 @@ struct TodayView: View {
                     } else {
                         let target = page.summary?.metrics["target"].flatMap { (0.01...21).contains($0) ? $0 : nil }
                         Scores(target: target)
+                            .task(id: hub.dashboard.revision) {
+                                guard hub.dashboard.current, let summary = page.summary,
+                                      summary.model != MetricsEngine.modelID, !page.sessions.isEmpty,
+                                      !hub.launch.demo, let source = hub.source else { return }
+                                await hub.dashboard.readCurrentStrain(from: source, options: hub.options)
+                            }
                         if let issue = hub.dashboard.error {
                             Text(issue).font(.subheadline).foregroundStyle(Palette.orange)
                         } else if !hub.needsConnection && hub.dashboard.current && hub.wrist.paired {
@@ -52,14 +59,13 @@ struct TodayView: View {
                                   hub.historyEnabled, let session = hub.source {
                             EarlierDaysLink(session: session, day: hub.dashboard.day)
                         }
+                    }
+                    Agenda(showQuickStart: hasOverview, workouts: page.sessions, needsReview: !data.reviewable.isEmpty)
+                    if hasOverview {
                         if !hub.preferences.value.tiles.isEmpty {
                             TopReadings(data: data).sectionRule(12)
                         }
-                    }
-                    Agenda(showQuickStart: hasOverview)
-                    if hasOverview { HeartPanel(data: data).id(page.key) }
-                    if !page.sessions.isEmpty || !data.reviewable.isEmpty {
-                        SessionRows(workouts: page.sessions, needsReview: !data.reviewable.isEmpty)
+                        HeartPanel(data: data).id(page.key)
                     }
                     if page.summary != nil { TodayMetrics(data: data) }
                     ContextLinks()
@@ -257,20 +263,21 @@ struct TopReadings: View {
 
 private struct Agenda: View {
     let showQuickStart: Bool
+    let workouts: [StoredWorkout]
+    let needsReview: Bool
     @Environment(Hub.self) private var hub
     @Environment(\.dynamicTypeSize) private var type
-    @ScaledMetric(relativeTo: .footnote) private var timeWidth = 70.0
 
     var body: some View {
         let training = hub.training
         let plans = training.plans(on: hub.dashboard.day, calendar: hub.clock.calendar)
         let canStart = hub.dashboard.current && !training.isActive && !hub.needsConnection
-        if !plans.isEmpty || (showQuickStart && canStart) {
+        if !workouts.isEmpty || needsReview || !plans.isEmpty || (showQuickStart && canStart) {
             VStack(alignment: .leading, spacing: 2) {
                 FlexibleRow(spacing: type.isAccessibilitySize ? 0 : 8) {
                     Button { hub.open(.train) } label: {
                         HStack(spacing: 6) {
-                            Text(plans.isEmpty ? "Schedule" : "Planned").font(.body.weight(.medium))
+                            Text(workouts.isEmpty && plans.isEmpty ? "Schedule" : "Training").font(.title3.weight(.semibold))
                             Chev()
                         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
@@ -286,28 +293,34 @@ private struct Agenda: View {
                         .accessibilityIdentifier("today.start")
                     }
                 }
+                if !workouts.isEmpty || needsReview {
+                    SessionRows(workouts: workouts, needsReview: needsReview)
+                }
+                if !plans.isEmpty {
+                    Text(workouts.isEmpty ? "Planned" : "Still to do")
+                        .font(.footnote.weight(.medium)).foregroundStyle(Palette.soft)
+                        .padding(.top, workouts.isEmpty ? 0 : 10).padding(.bottom, 3)
+                }
                 ForEach(plans.prefix(2)) { plan in
                     Button {
                         if canStart { training.openPlan(plan.id) } else { hub.open(.train) }
                     } label: {
-                        HStack(spacing: 14) {
-                            FlexibleRow(spacing: type.isAccessibilitySize ? 4 : 10) {
-                                Group {
+                        HStack(spacing: 12) {
+                            if type <= .xLarge { PlanArtwork(plan: plan, training: training, dimension: 36) }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(plan.title).font(.body.weight(.medium))
+                                HStack(spacing: 5) {
+                                    if let minutes = plan.minutes { Text("\(minutes) min ·") }
                                     if plan.hasTime { Text(plan.date, style: .time) }
                                     else { Text("Anytime") }
                                 }.font(.footnote).foregroundStyle(Palette.soft).monospacedDigit()
-                                    .frame(width: type.isAccessibilitySize ? nil : timeWidth, alignment: .leading)
-                                if type <= .xLarge {
-                                    PlanArtwork(plan: plan, training: training, dimension: 31)
-                                }
-                                Text(plan.title).font(.body)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
                             if canStart {
-                                Image(systemName: "play.fill").font(.caption).accessibilityHidden(true)
+                                Image(systemName: "play.fill").font(.caption)
+                                    .frame(width: 33, height: 33).background(Palette.raised, in: Circle())
+                                    .accessibilityHidden(true)
                             } else { Chev() }
-                        }.frame(minHeight: 44).contentShape(Rectangle())
+                        }.frame(minHeight: 55).contentShape(.rect)
                     }.buttonStyle(.plain)
                     .accessibilityHint(canStart ? "Set up this workout" : "Show in Train")
                     .accessibilityIdentifier("today.plan.\(plan.id)")
@@ -329,19 +342,25 @@ private struct SessionRows: View {
     let workouts: [StoredWorkout]
     let needsReview: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Activities").font(.body.weight(.medium)).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(workouts) { record in
                 Button {
                     hub.open(.workout(record.id))
                 } label: {
                     HStack(spacing: 14) {
                         if type <= .xLarge {
-                            SportArtwork(sport: record.origin == "lifting" ? "Strength" : record.sport, dimension: 31)
+                            SportArtwork(sport: record.origin == "lifting" ? "Strength" : record.sport, dimension: 36)
                         }
                         FlexibleRow(spacing: 8) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(record.sport).font(.subheadline)
+                                HStack(spacing: 6) {
+                                    Text(record.sport).font(.body.weight(.medium))
+                                    Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(Palette.highRecovery)
+                                        .accessibilityLabel("Completed")
+                                }
+                                if let plan = hub.training.matchedPlan(for: record.id) {
+                                    Text("Counts for \(plan.title)").font(.caption).foregroundStyle(Palette.soft)
+                                }
                                 Text("\(record.start, style: .time) · \(Language.duration(minutes: (record.duration ?? record.end.timeIntervalSince(record.start)) / 60))")
                                     .font(.caption).foregroundStyle(Palette.soft)
                             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -366,7 +385,7 @@ private struct SessionRows: View {
                     }.font(.subheadline.weight(.medium)).frame(minHeight: 44).contentShape(Rectangle())
                 }
             }
-        }.sectionRule()
+        }
     }
 }
 

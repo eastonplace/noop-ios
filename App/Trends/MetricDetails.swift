@@ -8,7 +8,7 @@ extension Measure {
     var note: String {
         switch self {
         case .recovery: "Combines your overnight HRV, resting heart rate, breathing and sleep relative to your recent baseline. Days without enough signal remain blank."
-        case .strain: "A cumulative measure of effort from time spent at different heart rates. Strength work adds a muscle-load estimate. The scale is nonlinear."
+        case .strain: "Strain grows more slowly as your day gets harder. NOOP counts heart rate once, even during overlapping workouts. A recorded session gives moderate effort more weight. Logging sets in Lift adds resistance work that heart rate can miss."
         case .sleep: "Compares recorded sleep with your individual sleep need. Open Sleep to see the measured stages, edit times or plan your wake-up."
         case .heartRate: "Each point summarizes readings taken during that minute. Gaps mean there were no usable readings. The raw readings determine your low, average and peak."
         case .hrv: "How much the interval between successive heartbeats varies during sleep. NOOP uses filtered beat intervals and shows RMSSD in milliseconds."
@@ -58,6 +58,13 @@ struct MetricDetails: View {
                         } else {
                             Text("No hourly estimate").font(.body.weight(.medium))
                             Text("Relative stress needs five minutes of heart rate in each of two different hours after waking, between 6 AM and 10 PM. Workout time doesn’t count.")
+                                .font(.subheadline).foregroundStyle(Palette.soft)
+                        }
+                    }
+                    if metric == .strain, let value = hub.dashboard.currentStrain {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Live estimate  ·  " + hub.units.value(value, .strain)).font(.title2.weight(.semibold))
+                            Text("Today’s readings and workouts use the new scoring model. The chart below keeps the score saved before the update.")
                                 .font(.subheadline).foregroundStyle(Palette.soft)
                         }
                     }

@@ -3,7 +3,7 @@ import Foundation
 public enum MetricsEngine {
     /// Version tag belongs on every newly published result. read existing days
     /// with their original provenance rather than applying this model silently.
-    public static let modelID = "noop3.0-candidate.5"
+    public static let modelID = "noop3.1-training.1"
 
     /// Pure batch entry point. Run off the main actor, once per source revision.
     /// No device access, persistence, global caches, or reads of the wall clock.
@@ -27,7 +27,19 @@ public enum MetricsEngine {
         // load belongs to the calendar day on which they were measured.
         let first = Int(bounds.start.timeIntervalSince1970)
         var activity = ActivityMeter(maximumHR: maximum, restingHR: rest)
-        for point in series.pulses where point.second >= first { activity.add(point) }
+        // Only observed intervals fully inside a finished session qualify.
+        // Sweep once so overlapping workouts never duplicate heart load.
+        let periods = input.workouts.filter { ($0.completedWorkoutStart ?? $0.start) >= bounds.start && $0.start < $0.end && $0.end <= bounds.until }
+            .sorted { $0.start < $1.start }
+        var cursor = 0, previous = -Double.infinity, activeEnd = -Double.infinity
+        for point in series.pulses where point.second >= first {
+            while cursor < periods.count, periods[cursor].start.timeIntervalSince1970 <= previous {
+                activeEnd = max(activeEnd, periods[cursor].end.timeIntervalSince1970)
+                cursor += 1
+            }
+            activity.add(point, workout: Double(point.second) < activeEnd)
+            previous = Double(point.second)
+        }
         let strength = input.workouts.reduce(0.0) { result, session in
             let owner = session.completedWorkoutStart ?? session.start
             guard owner >= bounds.start, owner < bounds.until, owner <= session.start, session.start < session.end,

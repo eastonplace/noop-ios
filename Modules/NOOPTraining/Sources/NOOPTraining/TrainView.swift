@@ -1,7 +1,7 @@
 import Foundation
 
 enum TrainDestination: Hashable {
-    case lift, newRoutine, importRoutines
+    case lift, newRoutine, importRoutines, builder
     case routine(UUID)
     case library, progress, schedule(Date)
     case plan(Date, UUID? = nil), editPlan(TrainingPlan)
@@ -9,7 +9,7 @@ enum TrainDestination: Hashable {
 
     var protectsEditor: Bool {
         switch self {
-        case .newRoutine, .importRoutines, .routine, .plan, .editPlan, .manual, .plates, .settings: true
+        case .builder, .newRoutine, .importRoutines, .routine, .plan, .editPlan, .manual, .plates, .settings: true
         case .lift, .library, .progress, .schedule, .history: false
         }
     }
@@ -133,6 +133,16 @@ enum TrainDestination: Hashable {
                                 let training = model.index.workouts(
                                     from: interval?.start ?? day, before: interval?.end ?? day)
                                 daySection(plans: model.plans(on: day, calendar: calendar), summaries: training)
+                                if !model.isActive {
+                                    NavigationLink(value: TrainDestination.builder) {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.zones[1])
+                                            Text("Build a training plan").font(.body.weight(.medium))
+                                            Spacer()
+                                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Ink.secondary)
+                                        }.frame(minHeight: 44).contentShape(.rect)
+                                    }.buttonStyle(.plain).accessibilityIdentifier("train.builder")
+                                }
                                 if !model.isActive, calendar.startOfDay(for: day) <= calendar.startOfDay(for: Date()) {
                                     loadSummary(day)
                                 }
@@ -331,13 +341,13 @@ enum TrainDestination: Hashable {
                     .disabled(model.isActive || model.busy)
                 }
                 TrainingSection {
+                    ForEach(summaries) { summary in HistoryButton(model: model, summary: summary) }
+                    if !plans.isEmpty && !summaries.isEmpty { Kicker("Still to do").accessibilityAddTraits(.isHeader) }
                     ForEach(plans) { plan in
                         PlanRow(model: model, plan: plan, compact: true) {
                             path.append(.editPlan(plan))
                         }
                     }
-                    if !plans.isEmpty && !summaries.isEmpty { Kicker("Completed").accessibilityAddTraits(.isHeader) }
-                    ForEach(summaries) { summary in HistoryButton(model: model, summary: summary) }
                     if plans.isEmpty && summaries.isEmpty {
                         Text(today && model.isActive ? "No other workouts scheduled" : "No workouts scheduled")
                             .font(.subheadline).foregroundStyle(Ink.secondary)
@@ -406,6 +416,7 @@ enum TrainDestination: Hashable {
         @MainActor @ViewBuilder
         func view(model: TrainingModel, calendar: Calendar, day: Date) -> some View {
             switch self {
+            case .builder: WeekBuilder(model: model, start: max(day, Date()))
             case .lift: LiftHome(model: model, day: day)
             case .importRoutines: ImportPlansView(model: model)
             case .newRoutine: RoutineComposer(model: model, draft: Routine(name: "", items: []))

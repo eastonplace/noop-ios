@@ -118,6 +118,14 @@ public final class TrainingModel {
     #if targetEnvironment(simulator)
     @ObservationIgnored public var simulateOutdoorRun = false
 
+    public func prepareHybridWeek(_ date: Date, calendar: Calendar) async {
+        guard isReady, index.plans.isEmpty, let routine = index.routines.dropFirst().first else { return }
+        var draft = TrainingWeekPlan(start: date)
+        draft.days[(calendar.component(.weekday, from: date) + 5) % 7] = .init(lift: 45, cardio: 20, routineID: routine.id)
+        guard let plans = draft.build(calendar: calendar, routines: index.routines) else { return }
+        await editIndex { _ = $0.scheduleBlock(plans, calendar: calendar) }
+    }
+
     public func prepareExampleDay(_ date: Date, calendar: Calendar) async {
         await restore()
         guard isReady, index.plans.isEmpty, let routine = index.routines.dropFirst().first,
@@ -531,6 +539,7 @@ public final class TrainingModel {
             let updated = try await db.refreshing(index)
             guard self.db === db else { return false }
             index = updated
+            schedule(scheduled)
             if case .detail(let record) = screen, !updated.summaries.contains(where: { $0.id == record.id }) {
                 displayToken = UUID()
                 screen = .setup(TrainingLaunch())

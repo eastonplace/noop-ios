@@ -224,11 +224,21 @@ actor TrainingPersistence {
                 changes.updateValue(bytes, forKey: key)
             }
             next.summaries.removeAll { targets.contains($0.id) }
+            for i in next.plans.indices where next.plans[i].completedID.map(targets.contains) == true {
+                next.plans[i].completedID = nil
+            }
             for id in targets { next.imported?.removeValue(forKey: id) }
         }
         if !rows.isEmpty {
             try await append(rows, to: &next, changes: &changes)
-            if draft == nil { next.summaries.sort { $0.start > $1.start } }
+            if draft == nil {
+                next.summaries.sort { $0.start > $1.start }
+                if next.plans.contains(where: { $0.completedID == nil }) {
+                    for row in rows where row.reviewedLegacyWorkout != true {
+                        next.match(TrainingSummary(row), routineID: row.routineID, calendar: .current)
+                    }
+                }
+            }
         }
         let timeline = try PropertyListEncoder().encode(next.validated())
         try verify()
@@ -352,7 +362,9 @@ actor TrainingPersistence {
         }
         var next = index
         next.summaries.removeAll { $0.id == id }
-        next.plans.removeAll { $0.completedID == id }
+        for i in next.plans.indices where next.plans[i].completedID == id {
+            next.plans[i].completedID = nil
+        }
         let timeline = try PropertyListEncoder().encode(next.validated())
         try await remove(id, [Self.indexKey: timeline, Self.recordKey(id): nil])
         try verify()

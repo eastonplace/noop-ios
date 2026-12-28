@@ -15,6 +15,7 @@ private struct DialPress: ButtonStyle {
 struct Scores: View {
     @Environment(Hub.self) private var hub
     @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .caption2) private var iconSize: CGFloat = 8
     private let metrics = [Measure.sleep, .recovery, .strain]
     let target: Double?
 
@@ -39,8 +40,10 @@ struct Scores: View {
     }
 
     private func tile(_ key: Measure) -> some View {
-        let value = hub.dashboard.summary?.read(key)
+        let saved = hub.dashboard.summary?.read(key)
+        let value = key == .strain ? hub.dashboard.currentStrain ?? saved : saved
         let score = key == .recovery ? RecoveryBand.percent(value).map(Double.init) : value
+        let tint: Color = key == .sleep ? .white : key.color(for: score)
         let stacked = !type.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
         return Button { open(key) } label: {
@@ -49,14 +52,20 @@ struct Scores: View {
                     Color.clear.aspectRatio(1, contentMode: .fit).overlay {
                         GeometryReader { geometry in
                             ScoreDial(metric: key, value: score, units: hub.units, size: geometry.size.width,
-                                      color: key.color(for: score))
+                                      color: tint)
                         }
                     }
                 } else {
-                    ScoreDial(metric: key, value: score, units: hub.units, size: 84, color: key.color(for: score))
+                    ScoreDial(metric: key, value: score, units: hub.units, size: 84, color: tint)
                 }
                 VStack(alignment: stacked ? .center : .leading, spacing: 4) {
-                    Text(key.label).font(.subheadline.weight(.medium))
+                    HStack(spacing: 5) {
+                        Image(systemName: key == .sleep ? "moon.fill" : key == .recovery ? "heart.fill" : "bolt.fill")
+                            .font(.system(size: iconSize, weight: .medium))
+                            .foregroundStyle(tint)
+                            .accessibilityHidden(true)
+                        Text(key.label).font(.subheadline.weight(.medium))
+                    }
                     Text(detail(key, score)).font(.footnote).monospacedDigit().foregroundStyle(Palette.soft)
                 }
                 .lineLimit(stacked ? 1 : nil).minimumScaleFactor(0.72)
@@ -71,6 +80,7 @@ struct Scores: View {
     }
 
     private func detail(_ key: Measure, _ n: Double?) -> String {
+        if key == .strain, hub.dashboard.currentStrain != nil { return "Live estimate" }
         if key == .strain, let target { return "Goal \(hub.units.value(target, .strain))" }
         guard let n else { return "No score" }
         if key == .recovery { return RecoveryBand(n)?.rawValue ?? "No score" }

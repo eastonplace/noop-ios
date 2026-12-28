@@ -30,6 +30,8 @@ public struct TrainingPlan: Identifiable, Codable, Sendable, Hashable {
     public let routineID: UUID?
     public let sport: String?
     public var completedID: UUID?
+    var blockID: UUID?
+    public internal(set) var minutes: Int?
     public var note: String
 
     // Legacy plans only specified a time when a reminder was requested.
