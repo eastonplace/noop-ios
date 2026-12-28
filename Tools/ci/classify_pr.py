@@ -20,6 +20,23 @@ LEGACY_HOST_PACKAGES = (
     "StrandAnalytics", "StrandImport", "StrandDesign", "NoopLocalAccess",
 )
 APP_BUILD_PACKAGES = ("CoachPresentation", "ReceiptLiftActivity", "ReceiptLiftFeature")
+V3_MODULES = frozenset("""
+NOOPBluetooth NOOPBreathe NOOPCoach NOOPDeviceTools NOOPHealth NOOPImport NOOPInsights
+NOOPJournal NOOPLogic NOOPMetrics NOOPPipeline NOOPStorage NOOPTraining
+""".split())
+V3_UI = {
+    "ShellTests/testDayToNightAndBack", "ShellTests/testEmptyStateIsActionable",
+    "TrainingJourneyTests/testStartPauseReviewSaveFromToday",
+    "TrainingJourneyTests/testLogSetThenRestorePausedLift",
+    "HistoryTests/testChangingADayUpdatesEveryVisibleTabAndKeepsTheCalendarComplete",
+    "HistoryTests/testMissedNightReviewRequiresAnExplicitSaveAndSurvivesRestart",
+    "HistoryTests/testDismissedSleepDoesNotReturnOrCreateADay",
+}
+V3_NATIVE = {
+    "alarmDoesNotLoseItsFallbackOnAnAmbiguousWrite", "originalMainSleepIntervalIsPreservedAfterWindowAdjustments",
+    "aLateReadingAfterOffWristCannotBringBackALiveNumber", "separateLibraryHasNoInheritedIdentityOrPermissions",
+    "noFallbackToHealthOtherSourcesOrSparseBeats", "oneTimeDraftBoundToSourceGenerationAndExpiration",
+}
 TODAY_UI = "NOOPCoachUITests/ApprovedDashboardUITests/testTodayNormal"
 HIGH_UI = (
     "NOOPCoachUITests/LiftRoutineSelectionTests/testSwitchingSavedRoutinesPreviewsThenStartsTheSelectedRoutine",
@@ -252,7 +269,83 @@ def parse_manifest(text, directory):
     return {"package": directory, "lane": lane, "dependencies": sorted(set(dependencies))}
 
 
+def module_manifest(text, name):
+    """Normalize only the reviewed literal local dependency shorthand. Never run a manifest."""
+    text = strip_comments(text)
+    if ".map" in text:
+        declaration = re.fullmatch(
+            r'\s*import PackageDescription\s+let (modules|components) = \[("[A-Za-z0-9_]+"(?:,\s*"[A-Za-z0-9_]+")*)\]'
+            r'\s+(let package = Package\(.*\))\s*', text, re.S)
+        if not declaration:
+            raise PlanError(f"{name}: unknown module declaration")
+        key, values, body = declaration.groups()
+        packages = key + '.map { .package(path: "../" + $0) }'
+        products = key + '.map { .product(name: $0, package: $0) }'
+        if body.count(packages) != 1 or body.count(products) != 1 or body.count(".map") != 2:
+            raise PlanError(f"{name}: unknown dependency mapping")
+        paths = [f'.package(path: "../{dep}")' for dep in json.loads("[" + values + "]")]
+        text = "import PackageDescription\n" + body.replace(packages, "[" + ", ".join(paths) + "]").replace(products, "[" + values + "]")
+    item = parse_manifest(text, name)
+    if (item["lane"] != "host_test" or not set(item["dependencies"]) <= V3_MODULES - {name}
+            or len(item["dependencies"]) != len(set(item["dependencies"]))
+            or len(list(calls(text, r"\.package"))) != len(item["dependencies"])
+            or not re.search(r'\.testTarget\(name:\s*"' + name + r'Tests"', text)):
+        raise PlanError(f"{name}: expected local, testable module")
+    return item
+
+
+def is_v3(files):
+    return any(path.startswith(("Modules/", "Tests/Native/", "Tests/UI/")) for path in files)
+
+
+def module_inventory(repo, sha, files):
+    expected = {f"Modules/{name}/Package.swift" for name in V3_MODULES}
+    manifests = {p for p in files if p.startswith("Modules/") and p.endswith("/Package.swift")}
+    if manifests != expected or {p.split("/")[1] for p in files if p.startswith("Modules/")} != V3_MODULES:
+        raise PlanError("unreviewed or missing module inventory")
+    for path, (mode, _, _) in files.items():
+        if path.startswith(("Packages/", "StrandiOS/", "StrandiOSTests/", "StrandiOSUITests/", "StrandiOSShared/", "StrandiOSWidgets/")):
+            raise PlanError("mixed app layouts require review")
+        if path.startswith(("App/", "Extension/", "Shared/", "Modules/", "Tests/")) and mode not in {"100644", "100755"}:
+            raise PlanError("nonregular 3.0 source: " + path)
+    required = ["project.yml", "Verification/Tools/guard.py", "App/Resources/PrivacyInfo.xcprivacy"]
+    inventory = {}
+    for name in sorted(V3_MODULES):
+        root = f"Modules/{name}"
+        for folder in (f"Sources/{name}", f"Tests/{name}Tests"):
+            if not any(p.startswith(f"{root}/{folder}/") and p.endswith(".swift") for p in files):
+                raise PlanError(f"{root}: missing {folder}")
+        inventory[name] = module_manifest(read_at(repo, sha, root + "/Package.swift"), name)
+    if any(p not in files or files[p][0] not in {"100644", "100755"} for p in required):
+        raise PlanError("missing project, 3.0 behavior audit or privacy manifest")
+    return inventory, []
+
+
+def module_tests(repo, sha, files):
+    ui, by_stem = discover_tests(repo, sha, files, "Tests/UI", "NOOPCoachUITests")
+    native, ui_count = [], 0
+    for path in sorted(files):
+        if path.startswith("Tests/UI/") and path.endswith(".swift"):
+            text = code_only(read_at(repo, sha, path))
+            methods = re.findall(r"\bfunc\s+test[A-Za-z0-9_]+\s*\(\s*\)", text)
+            if len(methods) != len(re.findall(r"\bfunc\s+test\w*\s*\(", text)) or "@Test" in text:
+                raise PlanError("unsupported UI test declaration: " + path)
+            ui_count += len(methods)
+        if path.startswith("Tests/Native/") and path.endswith(".swift"):
+            text = code_only(read_at(repo, sha, path))
+            methods = re.findall(r"@Test\s+(?:@MainActor\s+)?func\s+(\w+)\s*\(", text)
+            if len(methods) != len(re.findall(r"@Test\b", text)):
+                raise PlanError(f"unsupported native test declaration: {path}")
+            native.extend(methods)
+    if (ui_count != len(ui) or len(native) != len(set(native)) or not V3_NATIVE <= set(native)
+            or not {"NOOPCoachUITests/" + item for item in V3_UI} <= ui):
+        raise PlanError("missing or ambiguous 3.0 safety or journey tests")
+    return set(native), {}, ui, by_stem
+
+
 def package_inventory(repo, sha, files):
+    if is_v3(files):
+        return module_inventory(repo, sha, files)
     inventory, errors = {}, []
     for path in sorted(files):
         match = re.fullmatch(r"Packages/([^/]+)/Package\.swift", path)
@@ -404,11 +497,18 @@ def classify(repo, base, head, event="pull_request", tested_sha=None, full=False
     head_inventory, head_errors = package_inventory(repo, head, head_files)
     tested_inventory, tested_errors = (head_inventory, []) if tested == head else package_inventory(repo, tested, tested_files)
     errors = sorted(set(base_errors + head_errors + tested_errors))
-    native_available, native_by_stem = discover_tests(repo, tested, tested_files, "StrandiOSTests", "NOOPiOSTests")
-    ui_available, ui_by_stem = discover_tests(repo, tested, tested_files, "StrandiOSUITests", "NOOPCoachUITests")
-    missing = (set(SAFETY_NATIVE) - native_available) | (set(HIGH_UI) - ui_available)
-    if missing:
-        raise PlanError("policy selectors absent from tested source: " + ", ".join(sorted(missing)))
+    modules = is_v3(tested_files)
+    if modules != is_v3(head_files) or (is_v3(base_files) and not modules):
+        raise PlanError("unexpected project layout transition")
+    if modules:
+        native_available, native_by_stem, ui_available, ui_by_stem = module_tests(repo, tested, tested_files)
+        full = True
+    else:
+        native_available, native_by_stem = discover_tests(repo, tested, tested_files, "StrandiOSTests", "NOOPiOSTests")
+        ui_available, ui_by_stem = discover_tests(repo, tested, tested_files, "StrandiOSUITests", "NOOPCoachUITests")
+        missing = (set(SAFETY_NATIVE) - native_available) | (set(HIGH_UI) - ui_available)
+        if missing:
+            raise PlanError("policy selectors absent from tested source: " + ", ".join(sorted(missing)))
     bootstrap = bootstrap or POLICY_PATH not in base_files
     mode, reasons, groups, changed_packages = "docs", [], set(), set()
     rank = {"docs": 0, "ui": 1, "high": 2, "full": 3}
@@ -528,6 +628,8 @@ def classify(repo, base, head, event="pull_request", tested_sha=None, full=False
         "ui_inventory": sorted(ui_available), "native_inventory_count": len(native_available),
         "bootstrap": bootstrap,
     }
+    if modules:
+        plan.update(layout="Modules", native_inventory=sorted(native_available))
     plan["plan_hash"] = plan_hash(plan)
     return validate_plan(plan)
 

@@ -89,6 +89,8 @@ def parse_targets(text: str) -> dict[str, dict]:
         if not in_sources and indent == target_indent + 2:
             if line.startswith("type:"):
                 targets[current]["type"] = _strip_value(line[len("type:"):])
+            elif line.startswith("sources: [") and line.endswith("]"):
+                targets[current]["sources"].extend(_strip_value(item) for item in line[10:-1].split(","))
             elif line == "sources:":
                 in_sources = True
                 sources_indent = indent
@@ -158,6 +160,9 @@ def check_test_membership(targets: dict[str, dict], files: list[str],
             errors.append(f"test folder `{folder}/` is not a source of any test target in project.yml")
     for path in files:
         if not path.endswith("Tests.swift") or path.startswith("Packages/"):
+            continue
+        module = re.fullmatch(r"Modules/(\w+)/Tests/\1Tests/.*Tests\.swift", path)
+        if module and f"Modules/{module[1]}/Package.swift" in files:
             continue
         if path.split("/", 1)[0] in allowlist:
             continue

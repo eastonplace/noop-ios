@@ -5,6 +5,9 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [[ -d "$ROOT/Modules" ]]; then
+  exec bash "$ROOT/Tools/qa/verify_modules.sh" integration "$@"
+fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="${1:-$ROOT/qa-artifacts/integration-$STAMP}"
 mkdir -p "$OUT/audits" "$OUT/packages"

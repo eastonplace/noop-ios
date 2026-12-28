@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CHANGELOG = ROOT / "Strand/System/AppChangelog.swift"
 PROJECT = ROOT / "project.yml"
 BATCH_PATH = "docs/releases/2.0-batch.json"
-SOURCE_PREFIXES = ("Strand/", "StrandiOS/", "StrandiOSShared/", "StrandiOSWidgets/", "Packages/")
+SOURCE_PREFIXES = ("Strand/", "StrandiOS/", "StrandiOSShared/", "StrandiOSWidgets/", "Packages/",
+                   "App/", "Extension/", "Shared/", "Modules/")
 SKIP_PARTS = ("/Tests/", "Tests/", "UITests/")
 
 failures = []

@@ -18,6 +18,10 @@ LEGACY_PACKAGES = (
     "StrandAnalytics", "StrandImport", "StrandDesign", "NoopLocalAccess",
 )
 APP_BUILD_PACKAGES = {"CoachPresentation", "ReceiptLiftActivity", "ReceiptLiftFeature"}
+V3_MODULES = frozenset("""
+NOOPBluetooth NOOPBreathe NOOPCoach NOOPDeviceTools NOOPHealth NOOPImport NOOPInsights
+NOOPJournal NOOPLogic NOOPMetrics NOOPPipeline NOOPStorage NOOPTraining
+""".split())
 PACKAGE_WORKFLOW = ".github/workflows/swift-packages.yml"
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*\Z")
@@ -128,6 +132,13 @@ def validate_plan(plan: dict, *, head_sha: str, tested_sha: str, base_sha: str |
         errors.append("selected package list differs from matrix")
     if not affected_hosts <= selected:
         errors.append("affected host-test package is incorrectly marked as a planned skip")
+    if plan.get("layout") == "Modules" or V3_MODULES.intersection(lanes):
+        native = plan.get("native_inventory")
+        if (plan.get("layout") != "Modules" or mode != "full" or set(lanes) != V3_MODULES
+                or selected != V3_MODULES or affected_hosts != V3_MODULES or plan.get("inventory_errors") != []
+                or not isinstance(native, list) or not native or not all(isinstance(n, str) and PACKAGE.fullmatch(n) for n in native)
+                or len(set(native)) != plan.get("native_inventory_count")):
+            errors.append("incomplete 3.0 full qualification plan")
     if mode == "docs" and selected:
         errors.append("docs plan selects package tests")
     if mode == "full" and selected != hosts:

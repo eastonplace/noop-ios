@@ -103,17 +103,24 @@ jobs:
           set -uo pipefail
           mkdir -p qa-artifacts/audits
           status=0
-          audits=(
-            source_contract_audit.py
-            ui_unification_contract_audit.py
-            whoop_ui_contract_audit.py
-            workout_runtime_contract_audit.py
-            workout_persistence_contract_audit.py
-            trends_snapshot_contract_audit.py
-            accessibility_localization_contract_audit.py
-            healthkit_sync_contract_audit.py
+          if [[ -d Modules ]]; then
+            audits=(verify_v3.py)
+          else
+            audits=(
+              source_contract_audit.py
+              ui_unification_contract_audit.py
+              whoop_ui_contract_audit.py
+              workout_runtime_contract_audit.py
+              workout_persistence_contract_audit.py
+              trends_snapshot_contract_audit.py
+              accessibility_localization_contract_audit.py
+              healthkit_sync_contract_audit.py
+              paper_strings_contract_audit.py
+            )
+          fi
+          audits+=(
             privacy_artifact_contract_audit.py
-            paper_strings_contract_audit.py
+            test_v3_bridge.py
             project_hygiene_audit.py
             test_project_hygiene_audit.py
             test_bug_report_template.py
@@ -128,7 +135,9 @@ jobs:
           for audit in "${audits[@]}"; do
             echo "::group::$audit"
             # `shell: bash` runs with -e: a bare failing pipeline would end the step here and hide every later audit.
-            if ! python3 "Tools/qa/$audit" 2>&1 | tee "qa-artifacts/audits/${audit%.py}.txt"; then
+            args=()
+            if [[ "$audit" == verify_v3.py ]]; then args=(sources); fi
+            if ! python3 "Tools/qa/$audit" "${args[@]}" 2>&1 | tee "qa-artifacts/audits/${audit%.py}.txt"; then
               status=1
             fi
             echo "::endgroup::"
@@ -222,6 +231,14 @@ jobs:
           stage_start=$SECONDS
           trap 'printf "safety\t%s\n" "$((SECONDS-stage_start))" >> qa-artifacts/timings.tsv' EXIT
           status=0
+          if [[ -d Modules ]]; then
+            set -e
+            python3 Verification/Tools/guard.py 2>&1 | tee qa-artifacts/behavior.txt
+            xcodebuild -scheme NOOPiOS -configuration Release -destination 'generic/platform=iOS' \
+              -derivedDataPath "$RUNNER_TEMP/noop-release" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+              build 2>&1 | tee qa-artifacts/release-build.txt
+            exit 0
+          fi
           for regression in test_ble_clock_alarm_isolation deep_data_confirmed_queue_harness test_ble_data_range_integrity test_ble_response_diagnostics test_ble_connection_result_ownership pending_intents_lifecycle_harness widget_published_assignment_harness test_debug_diagnostic_family smart_alarm_backup_ownership_harness; do
             echo "::group::$regression"
             if ! python3 "Tools/qa/$regression.py" 2>&1 | tee "qa-artifacts/$regression.txt"; then status=1; fi
@@ -292,6 +309,9 @@ jobs:
             "${native_scope[@]}" -resultBundlePath qa-artifacts/native-tests.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             test-without-building 2>&1 | tee qa-artifacts/native-tests.txt
+          if [[ -d Modules ]]; then
+            python3 Tools/qa/verify_v3.py native qa-artifacts/change-plan.json qa-artifacts/native-tests.xcresult
+          fi
       - name: Build affected UI test products after native execution
         id: ui_build
         # This scheme relinks the shared app host with different package variants.
@@ -339,6 +359,9 @@ jobs:
             "${ui_scope[@]}" -resultBundlePath qa-artifacts/selected-ui.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             test-without-building 2>&1 | tee qa-artifacts/selected-ui.txt
+          if [[ -d Modules ]]; then
+            python3 Tools/qa/verify_v3.py ui qa-artifacts/change-plan.json qa-artifacts/selected-ui.xcresult
+          fi
       - name: Publish stage timings
         if: always()
         shell: bash

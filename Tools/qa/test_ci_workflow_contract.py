@@ -147,13 +147,22 @@ class CIWorkflowContractTests(unittest.TestCase):
 
     def test_full_ui_shell_does_not_freeze_a_historical_class_allowlist(self) -> None:
         selectors = []
-        for source in sorted((ROOT / "StrandiOSUITests").glob("*.swift")):
+        modules = (ROOT / "Modules").is_dir()
+        folder = ROOT / ("Tests/UI" if modules else "StrandiOSUITests")
+        for source in sorted(folder.rglob("*.swift")):
             text = source.read_text()
             match = re.search(r"final class\s+(\w+)\s*:\s*XCTestCase", text)
             if match:
                 selectors.extend(f"NOOPCoachUITests/{match.group(1)}/{method}"
                                  for method in re.findall(r"\bfunc\s+(test\w+)\s*\(", text))
-        self.assertEqual(len(selectors), 54, "update this deliberate inventory check when UI coverage changes")
+        if modules:
+            import verify_v3
+            policy = verify_v3.policy
+            _, _, ui, _ = policy.module_tests(ROOT, "HEAD", policy.files_at(ROOT, "HEAD"))
+            self.assertEqual(set(selectors), ui)
+            self.assertTrue({"NOOPCoachUITests/" + method for method in policy.V3_UI} <= ui)
+        else:
+            self.assertEqual(len(selectors), 54, "update this deliberate inventory check when UI coverage changes")
         process, arguments = self.run_selector("ui", selectors)
         self.assertEqual(process.returncode, 0, process.stderr)
         self.assertEqual([arg for arg in arguments if arg.startswith("-only-testing:")],
