@@ -64,7 +64,7 @@ struct MissedSleep: View {
                         HStack {
                             Text("Find missed sleep")
                             Spacer()
-                            if finding { ProgressView().controlSize(.small) }
+                            if finding { ReadProgress("Checking sleep", showsTitle: false, size: 16) }
                             else { Image(systemName: "magnifyingglass").font(.subheadline).foregroundStyle(Palette.soft).accessibilityHidden(true) }
                         }.frame(minHeight: 44).contentShape(Rectangle())
                     }

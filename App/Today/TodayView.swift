@@ -88,7 +88,7 @@ struct DayLoading: View {
                 Task { await hub.reload() }
             }
         } else {
-            ProgressView().accessibilityLabel("Loading day").frame(maxWidth: .infinity, minHeight: 150)
+            ReadProgress("Loading day", showsTitle: false).frame(maxWidth: .infinity, minHeight: 150)
         }
     }
 }
@@ -207,7 +207,9 @@ struct TopReadings: View {
                                 .frame(minWidth: 34, maxWidth: type >= .xxLarge ? .infinity : 110)
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: key == .stress ? 66 : 50, alignment: .leading)
+                    // Reserve the hour line in the live preview even when a
+                    // reorder moves Stress out of the first two positions.
+                    .frame(maxWidth: .infinity, minHeight: preview || key == .stress ? 66 : 50, alignment: .leading)
                     .contentShape(Rectangle())
                     let description = spoken(key, amount: amount, unit: unit, hour: recent?.at)
                     if preview {

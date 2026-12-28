@@ -75,7 +75,8 @@ struct AppContent: View {
                     .onChange(of: hub.preferences.value.units) { _, _ in hub.applyProfile(); hub.refreshSurfaces() }
                     .onChange(of: hub.preferences.value.tiles) { _, _ in Task { await hub.reload() } }
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Opening NOOP")
+                ReadProgress("Opening NOOP", showsTitle: false, size: 26)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .alert("NOOP", isPresented: Binding(get: { hub.notice != nil }, set: { if !$0 { hub.notice = nil } })) {

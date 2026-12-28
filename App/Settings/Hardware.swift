@@ -144,7 +144,7 @@ struct DeviceView: View {
                 }
                 if active {
                     HStack {
-                        ProgressView().controlSize(.small)
+                        ReadProgress("Searching", showsTitle: false, size: 16).accessibilityHidden(true)
                         Text(search?.phase == .waiting ? "Waiting for Bluetooth" : "Searching nearby…")
                         Spacer(minLength: 4)
                         Button { wrist.radio?.stopScanning() } label: {
@@ -214,8 +214,7 @@ struct DeviceView: View {
                     Text(wrist.name).font(.title2.weight(.medium)).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 8) {
                         if wrist.busy && wrist.status != .scanning {
-                            SyncIndicator(active: true) { Color.clear.frame(width: 16, height: 16) }
-                                .accessibilityHidden(true)
+                            ReadProgress(wrist.state, showsTitle: false, size: 16).accessibilityHidden(true)
                         }
                         Text(wrist.status == .scanning ? "Disconnected" : wrist.state).font(.subheadline)
                     }.foregroundStyle(Palette.soft)

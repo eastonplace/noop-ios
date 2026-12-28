@@ -54,6 +54,31 @@ struct SyncIndicator<Resting: View>: View {
     }
 }
 
+/// Reserve a fixed footprint during a local read. Quick reads finish before
+/// the arc appears, just like the status indicator in the header.
+struct ReadProgress: View {
+    let title: String
+    let showsTitle: Bool
+    let size: CGFloat
+
+    init(_ title: String, showsTitle: Bool = true, size: CGFloat = 22) {
+        self.title = title
+        self.showsTitle = showsTitle
+        self.size = size
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            SyncIndicator(active: true, size: size) {
+                Color.clear.frame(width: size, height: size)
+            }
+            if showsTitle { Text(title).foregroundStyle(Palette.soft) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+    }
+}
+
 /// The leading and trailing caps travel independently around a single track.
 /// Core Animation interpolates both ends without a per-frame callback to SwiftUI.
 struct SyncOrbit: UIViewRepresentable {

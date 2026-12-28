@@ -365,7 +365,7 @@ struct TrendsGraph: View {
                 .accessibilityIdentifier("trends.importedTemperature")
             }
             if hub.changingSource || (chart == nil && failed != key) {
-                ProgressView("Reading \(metric.label.lowercased()) history")
+                ReadProgress("Reading \(metric.label.lowercased()) history")
                     .font(.subheadline).foregroundStyle(Palette.soft)
                     .frame(maxWidth: .infinity, minHeight: 260).sectionRule(0)
             } else if failed == key {

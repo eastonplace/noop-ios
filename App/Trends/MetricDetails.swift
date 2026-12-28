@@ -269,7 +269,7 @@ struct ShareReport: View {
                 } else if request == nil || unavailable == request {
                     TrendNotice(title: "No report available", detail: "Choose a metric and range with readings.")
                 } else {
-                    ProgressView("Preparing report").frame(maxWidth: .infinity, minHeight: 200)
+                    ReadProgress("Preparing report").frame(maxWidth: .infinity, minHeight: 200)
                 }
             }.padding(20)
         }

@@ -19,7 +19,7 @@ struct ReviewActivity: View {
                 !(hub.dashboard.page?.sessions.contains { $0.end > activity.start && $0.start < activity.end } ?? true)
         } ?? []
         SettingsList {
-            if !loaded { ProgressView().accessibilityLabel("Loading activities") }
+            if !loaded { ReadProgress("Loading activities", showsTitle: false) }
             else if candidates.isEmpty && !failed { Text("No activities waiting for review.").foregroundStyle(.secondary) }
             else {
                 ForEach(candidates, id: \.start) { activity in

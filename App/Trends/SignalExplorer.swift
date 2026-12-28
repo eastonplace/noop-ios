@@ -75,7 +75,7 @@ struct SignalExplorer: View {
                 } else if failed == key {
                     TrendNotice(title: "Signals unavailable", detail: "Couldn’t load this period.") { refresh += 1 }
                 } else {
-                    ProgressView("Reading signals").padding(.top, 48)
+                    ReadProgress("Reading signals").padding(.top, 48)
                 }
             }.padding(.horizontal, 20).padding(.bottom, 28)
         }

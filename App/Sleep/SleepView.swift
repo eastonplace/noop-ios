@@ -879,7 +879,7 @@ private struct OvernightChart: View {
                     }
                 }.sectionRule()
             } else if loaded == nil {
-                ProgressView("Loading overnight readings").font(.footnote)
+                ReadProgress("Loading overnight readings").font(.footnote)
                     .frame(maxWidth: .infinity, minHeight: 64).sectionRule()
             }
         }
