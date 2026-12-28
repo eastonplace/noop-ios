@@ -174,7 +174,7 @@ extension MetricsEngine {
                 cursor += 1
                 guard let bpm = bySecond[key] else { continue }
                 let p = Pulse(second: key, bpm: bpm)
-                meter.add(p)
+                meter.add(p, workout: true)
                 if let previous, let energy, key - previous.second <= 90 {
                     let increment = energy.basalPerSecond + energy.activeIncrement(bpm: previous.bpm)
                     calories += increment * Double(key - previous.second)

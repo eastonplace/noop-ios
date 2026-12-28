@@ -4,6 +4,15 @@ NOOP is an independent iPhone project for a WHOOP strap you own. It calculates f
 estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
 products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
+## 3.1.0
+
+Build 261.
+
+- Today puts recorded workouts and remaining plans directly below the scores.
+- Build a repeating week with lifting, cardio, double sessions and rest. Different lifts can complete the same goal.
+- Recorded workouts receive more credit for sustained moderate effort. Logged sets contribute above the daily movement estimate.
+- Connect a personal Strava app with guided setup. Sharing stays off by default.
+
 ## 3.0.1
 
 Build 260.

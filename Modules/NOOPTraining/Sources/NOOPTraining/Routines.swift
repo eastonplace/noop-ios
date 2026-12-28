@@ -416,7 +416,7 @@ struct QuickLiftRequest: Identifiable {
         @Environment(\.calendar) private var calendar
 
         private var timing: String {
-            let time = plan.timeLabel(calendar: calendar, locale: locale)
+            let time = plan.timeLabel(calendar: calendar, locale: locale) + (plan.minutes.map { " · \($0) min" } ?? "")
             guard !compact else { return time }
             let day = plan.scheduledDate(in: calendar).formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale))
             return day + " · " + time

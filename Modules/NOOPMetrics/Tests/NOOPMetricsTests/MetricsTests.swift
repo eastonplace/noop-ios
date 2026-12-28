@@ -472,7 +472,8 @@ final class ActivityTests: XCTestCase {
         req.steps = 10_000
         let steps = try XCTUnwrap(MetricsEngine.evaluate(req).strain)
         req.workouts = [.init(start: date(120), end: date(980), muscularLoad: m)]
-        XCTAssertEqual(MetricsEngine.evaluate(req).strain, steps)
+        XCTAssertEqual(MetricsEngine.evaluate(req).strain, StrengthLoad.combined(strain: steps, muscularLoad: m))
+        XCTAssertGreaterThan(try XCTUnwrap(MetricsEngine.evaluate(req).strain), steps)
         req.workouts = [.init(start: date(120), end: date(980), muscularLoad: 30)]
         XCTAssertGreaterThan(try XCTUnwrap(MetricsEngine.evaluate(req).strain), steps)
     }

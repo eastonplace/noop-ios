@@ -1,4 +1,5 @@
 # Active work
+- [x] NOOP 3.1 review build · Today, flexible training weeks, workout strain and Strava setup. Simulator and synthetic scoring checks only.
 
 - [x] Connect outdoor run recording, GPS preview, split pace and time in heart rate zones. Test pauses, interrupted recordings, incomplete data, old imports and the routes to and from saved activity details.
 - [x] Restore the 7-day and 42-day Training Load comparison on Train. Align historical readings across views, mark Recovery bands on the Trends calendar and link Fitness Age and VO₂ max by date. Check limited histories and larger text.

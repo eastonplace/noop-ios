@@ -17,12 +17,12 @@ public struct ActivityMeter: Sendable, Equatable {
         self.restingHR = restingHR
     }
 
-    public mutating func append(at date: Date, bpm: Double) {
+    public mutating func append(at date: Date, bpm: Double, workout: Bool = false) {
         guard date.isTimelineDate, (30...240).contains(bpm) else { return }
-        add(Pulse(second: Int(date.timeIntervalSince1970), bpm: bpm))
+        add(Pulse(second: Int(date.timeIntervalSince1970), bpm: bpm), workout: workout)
     }
 
-    mutating func add(_ pulse: Pulse) {
+    mutating func add(_ pulse: Pulse, workout: Bool = false) {
         guard (80...240).contains(maximumHR), (30...120).contains(restingHR), maximumHR > restingHR else { return }
         if let lastTime {
             let elapsed = pulse.second - lastTime
@@ -36,7 +36,8 @@ public struct ActivityMeter: Sendable, Equatable {
                 let reserve = (lastHR - restingHR) / (maximumHR - restingHR)
                 coverageSeconds += seconds
                 zoneSeconds[zone(for: lastHR)] += seconds
-                load += Self.dose(reserve) * seconds / 60
+                let rate = workout ? Self.trainingDose(reserve) : Self.dose(reserve)
+                load += rate * seconds / 60
             }
         }
         lastHR = pulse.bpm
@@ -68,6 +69,17 @@ public struct ActivityMeter: Sendable, Equatable {
         }
     }
 
+    // A recorded session is stronger evidence of sustained work than an
+    // incidental elevated pulse. Keep the resting cutoff and hard efforts.
+    static func trainingDose(_ reserve: Double) -> Double {
+        switch reserve {
+        case ...0.30: 0
+        case ..<0.60: reserve - 0.30
+        case ..<0.80: 0.30 + (reserve - 0.60) * 2
+        default: dose(reserve)
+        }
+    }
+
     static func display(_ load: Double) -> Double { -21 * expm1(-load / 32) }
 
     public var strain: Double? {
@@ -79,8 +91,11 @@ public struct ActivityMeter: Sendable, Equatable {
         let active = active.valid(0...30_000)
         guard strain != nil || (readingCount >= 20 && (slept != nil || steps != nil || active != nil)) else { return nil }
         let sleepDose = min(-32 * log1p(-4.0 / 21), (slept ?? 0) * 0.014)
-        let combined = Self.display((strain == nil ? 0 : load) + sleepDose + min(strength, 36))
-        return max(combined, -7 * expm1(-Double(steps ?? 0) / 6000), -7 * expm1(-(active ?? 0) / 500))
+        // Steps and calories are alternatives to pulse load. Neither captures
+        // resistance, so combine the logged sets once, after choosing a baseline.
+        let pulse = Self.display((strain == nil ? 0 : load) + sleepDose)
+        let base = max(pulse, -7 * expm1(-Double(steps ?? 0) / 6000), -7 * expm1(-(active ?? 0) / 500))
+        return StrengthLoad.combined(strain: base, muscularLoad: strength)
     }
 }
 

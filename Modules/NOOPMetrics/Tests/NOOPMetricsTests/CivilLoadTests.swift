@@ -19,7 +19,7 @@ final class CivilLoadTests: XCTestCase {
         var input = request(base + previous)
         input.sleep = [.init(start: date(-3600), end: date(6*3600), corrected: true)]
         let complete = MetricsEngine.evaluate(input)
-        XCTAssertEqual(complete.modelID, "noop3.0-candidate.5")
+        XCTAssertEqual(complete.modelID, "noop3.1-training.1")
         XCTAssertEqual(complete.sleep?.start, date(-3600))
         XCTAssertEqual(complete.coverageSeconds, 1790)
         XCTAssertEqual(complete.strain, MetricsEngine.evaluate(request(base)).strain)
@@ -97,6 +97,27 @@ final class CivilLoadTests: XCTestCase {
             XCTAssertEqual(result.day, start)
             XCTAssertEqual(result.coverageSeconds, Double(hours * 3600 - 60))
             XCTAssertEqual(result.strain, 0)
+        }
+    }
+}
+
+extension CivilLoadTests {
+    func testRecordedModerateSessionIsCountedOnceAndMatchesLive() throws {
+        let rows = pulse(0..<1801, bpm: 121)
+        var input = request(rows)
+        let passive = try XCTUnwrap(MetricsEngine.evaluate(input).strain)
+        var live = ActivityMeter(maximumHR: 190, restingHR: 60)
+        for row in rows { live.append(at: row.at, bpm: 121, workout: true) }
+        let period = DateInterval(start: date(0), end: date(1801))
+        let activity = MetricsEngine.workout(samples: rows, periods: [period], profile: input.profile)
+        input.workouts = Array(repeating: .init(start: period.start, end: period.end), count: 2)
+        let day = try XCTUnwrap(MetricsEngine.evaluate(input).strain)
+        XCTAssertEqual(day, try XCTUnwrap(activity.strain), accuracy: 1e-9)
+        XCTAssertEqual(day, try XCTUnwrap(live.strain), accuracy: 1e-9)
+        XCTAssertEqual(passive, 1.91, accuracy: 0.03)
+        XCTAssertEqual(day, 3.08, accuracy: 0.03)
+        for reserve in [0.2, 0.3, 0.8, 0.9, 1.0] {
+            XCTAssertEqual(ActivityMeter.trainingDose(reserve), ActivityMeter.dose(reserve))
         }
     }
 }

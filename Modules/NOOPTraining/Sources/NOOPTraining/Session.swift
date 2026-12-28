@@ -163,7 +163,7 @@ struct TrainingHeart: Codable, Sendable {
             meter = ActivityMeter(
                 maximumHR: Double(maxHR), restingHR: AthleteProfile(restingHR: restingHR).effectiveRestingHR)
         }
-        meter?.append(at: date, bpm: Double(bpm))
+        meter?.append(at: date, bpm: Double(bpm), workout: true)
         let sample = TrainingPulse(date: date, bpm: bpm, segment: segment)
         if previous == nil || date.timeIntervalSince(graph.last?.date ?? .distantPast) >= 10 {
             graph.append(sample)

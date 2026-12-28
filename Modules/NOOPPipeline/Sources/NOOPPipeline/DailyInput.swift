@@ -292,3 +292,20 @@ public struct HealthTotals: Codable, Sendable, Equatable {
         self.steps = steps
     }
 }
+
+extension SourceSession {
+    /// On upgrade day the canonical row may belong to an earlier model.
+    /// Give Today an explicitly labeled, read-only estimate from source signals.
+    public func currentStrain(for date: Date, now: Date, options: DailyOptions) async throws -> Double? {
+        let clock = options.clock
+        guard clock.key(date) == clock.key(now) else { return nil }
+        let current = try await page(date, clock: clock)
+        guard let saved = current.summary, saved.model != MetricsEngine.modelID,
+              !current.sessions.isEmpty, saved.timeZoneID == nil || saved.timeZoneID == clock.calendar.timeZone.identifier,
+              let input = try await makeInput(date: date, now: now, options: options, page: current) else { return nil }
+        let report = MetricsEngine.evaluate(input)
+        try await check()
+        guard report.coverageSeconds >= 600 else { return nil }
+        return report.strain
+    }
+}

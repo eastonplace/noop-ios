@@ -146,7 +146,7 @@ final class Hub {
             let session = try await launch.open(clock: clock)
             try await bind(session)
             #if targetEnvironment(simulator)
-            if let fixture = launch.fixture, ["planned", "run", "live-run"].contains(fixture) {
+            if let fixture = launch.fixture, ["planned", "run", "live-run", "hybrid"].contains(fixture) {
                 try await SampleData.prepareTraining(training, source: session, state: fixture, day: dashboard.day, clock: clock)
             }
             if launch.demo && (launch.fixture == "strava" || launch.fixture == "strava-on") {

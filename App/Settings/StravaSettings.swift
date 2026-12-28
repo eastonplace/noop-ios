@@ -82,26 +82,35 @@ struct StravaSettings: View {
 
     @ViewBuilder private var setup: some View {
         Section {
-            overview("Share your runs", detail: "Connect Strava, then turn on Auto-post for new outdoor and treadmill runs.")
-        } footer: {
-            SettingsHint("Auto-post, GPS and heart rate sharing are off by default. NOOP requests Only Me.")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 20) {
+                    Image("NOOPMark").resizable().scaledToFit().frame(width: 78, height: 58).accessibilityLabel("NOOP")
+                    Divider().frame(height: 28)
+                    Image("StravaCompatible").renderingMode(.original).accessibilityLabel("Compatible with Strava")
+                }.frame(maxWidth: .infinity)
+                Text("Share new outdoor and treadmill runs. You choose when sharing starts.")
+                    .font(.subheadline).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true)
+            }
         }
         Section {
             if let url = URL(string: "https://www.strava.com/settings/api") {
                 Link(destination: url) {
                     HStack {
-                        Text("Strava API settings")
+                        Text("Open Strava API settings")
                         Spacer()
-                        Image(systemName: "arrow.up.right").font(.footnote).foregroundStyle(Palette.soft)
-                    }
+                        Image(systemName: "arrow.up.right").font(.footnote.weight(.medium))
+                    }.foregroundStyle(Color(hex: 0xFC5200))
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                SettingsHint("Register a personal app with your Strava subscription.")
-                LabeledContent("Callback domain") {
-                    Text("localhost").foregroundStyle(Palette.ink).textSelection(.enabled)
-                }.font(.subheadline)
-            }
+            LabeledContent("Callback domain") {
+                Text("localhost").foregroundStyle(Palette.ink).textSelection(.enabled)
+            }.font(.subheadline)
+        } header: {
+            Text("1  ·  Register your app")
+        } footer: {
+            SettingsHint("Create a personal app with a Strava subscription. Use localhost for the callback domain.")
+        }
+        Section {
             LabeledContent("Client ID") {
                 TextField("Required", text: $clientID, prompt: Text("Required").foregroundStyle(Palette.faint))
                     .keyboardType(.numberPad)
@@ -118,7 +127,13 @@ struct StravaSettings: View {
             if !clientID.isEmpty, !secret.isEmpty, StravaClient(id: clientID, secret: secret) == nil {
                 SettingsHint("Check the numeric client ID and client secret in Strava API settings.")
             }
-            Button("Authorize with Strava") {
+        } header: {
+            Text("2  ·  Enter your app details")
+        } footer: {
+            SettingsHint("Copy both values from Strava. NOOP keeps them in this iPhone’s Keychain.")
+        }
+        Section {
+            Button {
                 guard let client = StravaClient(id: clientID, secret: secret) else { return }
                 clearFields()
                 let owner = hub.source?.token
@@ -126,12 +141,17 @@ struct StravaSettings: View {
                     guard owner == hub.source?.token, !hub.changingSource else { return }
                     await sharing.connect(client)
                 }
+            } label: {
+                Image("StravaConnect").renderingMode(.original)
+                    .resizable().scaledToFit().frame(maxWidth: 237, maxHeight: 48)
+                    .frame(maxWidth: .infinity)
             }
-            .fontWeight(.medium)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Connect with Strava")
             .disabled(sharing.busy || StravaClient(id: clientID, secret: secret) == nil)
             .accessibilityIdentifier("strava.authorize")
         } footer: {
-            SettingsHint("Sign in through Strava. NOOP saves your credentials in this iPhone’s Keychain.")
+            SettingsHint("Auto-post, GPS and heart rate start off. NOOP requests Only Me for new uploads.")
         }
     }
 

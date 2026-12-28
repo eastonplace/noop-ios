@@ -5,7 +5,7 @@ open-source NOOP, forked at upstream 9.0.1 in July 2026. Its own version history
 
 ## Versions and releases
 
-**Current work is the owner-approved NOOP 3.0 rewrite, currently 3.0.1 build 260.**
+**Current work is the owner-approved NOOP 3.0 rewrite, currently 3.1.0 build 261.**
 Use 2.0.4 (256) as the behavior and upgrade reference. Keep the earlier entries, bundle ID,
 app group and pairing and history boundaries. Scope the new product to iPhone and WHOOP.
 See [the plan](docs/3.0/Plan.md), [the comparison](docs/3.0/Current-parity.md) and
