@@ -4,6 +4,15 @@ NOOP is an independent iPhone project for a WHOOP strap you own. It calculates f
 estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
 products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
+## 3.4.0
+
+Build 264.
+
+- Open a recorded run on a muted street map and tap a split to follow the segment.
+- Review working sets by muscle group and compare sessions with previous workouts.
+- Open Highlights in Train to explore a month, share its totals, see routes and revisit personal records.
+- Use a shared monochrome style on Today, Train, Sleep, Trends, Insights and Settings.
+
 ## 3.3.0
 
 Build 263.

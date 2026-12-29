@@ -10,7 +10,7 @@ enum AppChangelog {
     /// MARKETING_VERSION) instead of a third hand-maintained copy that drifted; the literal is only the
     /// fallback outside an app bundle. Add the matching entry to `releases` when the version changes.
     static let currentVersion: String =
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.3.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.4.0"
 
     struct Release: Identifiable {
         let version: String
@@ -48,6 +48,13 @@ enum AppChangelog {
 
     /// Newest first. This fork's releases come first; add one for every version bump (see AGENTS.md).
     static let releases: [Release] = [
+        .fork("3.4.0", "Your workout in focus", "December 2026", [
+            Feature("map", .accent, "Run maps", "Tap a split to find it on your route."),
+            Feature("dumbbell", .accent, "Strength review", "Explore working sets and muscle groups."),
+            Feature("arrow.left.arrow.right", .accent, "Compare workouts", "See how a session compares with an earlier one."),
+            Feature("chart.bar.xaxis", .accent, "Highlights", "Share your training month and revisit your personal records."),
+            Feature("circle.lefthalf.filled", .accent, "Quieter screens", "Clearer type and focused color across all four tabs."),
+        ]),
         .fork("3.3.0", "Your week in detail", "December 2026", [
             Feature("slider.horizontal.3", .accent, "Choose your features", "Turn on Journal, drinks or Breathe in Settings."),
             Feature("moon.stars", .sleep, "Seven nights", "Compare bedtimes, wake times and sleep debt."),

@@ -82,8 +82,8 @@ struct WeekBalance {
     extension WeekBalance.Kind {
         var tint: Color {
             switch self {
-            case .lift: Ink.zones[3]
-            case .cardio: Ink.zones[1]
+            case .lift: .white
+            case .cardio: NOOPInk.comparison
             case .other: Ink.secondary
             }
         }
@@ -150,7 +150,8 @@ struct WeekBalance {
                                             Capsule().fill(Ink.rule)
                                             Capsule().fill(kind.tint).frame(width: width * (balance.seconds[kind] ?? 0) / scale)
                                             if let target = balance.minutesPlanned[kind] {
-                                                Capsule().fill(.white).frame(width: 2, height: 10)
+                                                Capsule().fill(.white).frame(width: 2, height: 11)
+                                                    .background(.black, in: Capsule().inset(by: -1.5))
                                                     .offset(x: (width - 2) * Double(target) * 60 / scale)
                                             }
                                         }.frame(height: 5)

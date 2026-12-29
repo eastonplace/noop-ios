@@ -5,6 +5,8 @@ struct WorkoutRouteGeometry: Sendable {
     enum Failure: Error { case noPath, fragmented }
 
     let lines: [[MKMapPoint]]
+    /// Cumulative distance at each retained fix, excluding all gaps and pauses.
+    private let chain: [[Double]]
     let bounds: MKMapRect
     let metersPerPoint: Double
     let start, finish: MKMapPoint
@@ -16,7 +18,10 @@ struct WorkoutRouteGeometry: Sendable {
         var previousPeriod: Int?
         let timeline = try RouteTimeline(record)
         let points = record.route
+        var cumulative = Array(repeating: 0.0, count: points.count)
+        var metersSoFar = 0.0
         for (i, point) in points.enumerated() {
+            cumulative[i] = metersSoFar
             if i.isMultiple(of: 1024) { try Task.checkCancellation() }
             guard let period = timeline.period(at: point.date),
                 (-85.05112878...85.05112878).contains(point.latitude),
@@ -26,6 +31,8 @@ struct WorkoutRouteGeometry: Sendable {
                 continue
             }
             if i > 0, previousPeriod == period, let meters = timeline.connectedMeters(points[i - 1], point) {
+                metersSoFar += meters
+                cumulative[i] = metersSoFar
                 if let run = ranges.last, run.upperBound == i {
                     ranges[ranges.count - 1] = run.lowerBound..<(i + 1)
                 } else if meters > 0.001 {
@@ -52,6 +59,7 @@ struct WorkoutRouteGeometry: Sendable {
         }
         var left = origin.x, right = origin.x, top = origin.y, bottom = origin.y
         var projected: [[MKMapPoint]] = []
+        var distances: [[Double]] = []
         let count = ranges.reduce(0) { $0 + $1.count }
         let bucket = count <= 32_768 ? 1 : (count + 8191) / 8192
         for range in ranges {
@@ -60,7 +68,9 @@ struct WorkoutRouteGeometry: Sendable {
             var line: [MKMapPoint] = []
             if bucket == 1 {
                 line = range.map(project)
+                distances.append(Array(cumulative[range]))
             } else {
+                var kept: [Double] = []
                 // Preserve measured turns, extent and both endpoints in their original order.
                 for part in stride(from: range.lowerBound, to: range.upperBound, by: bucket) {
                     try Task.checkCancellation()
@@ -76,8 +86,12 @@ struct WorkoutRouteGeometry: Sendable {
                     var keep = Set([lowX, highX, lowY, highY])
                     if part == range.lowerBound { keep.insert(0) }
                     if end == range.upperBound { keep.insert(sample.count - 1) }
-                    line.append(contentsOf: keep.sorted().map { sample[$0] })
+                    for index in keep.sorted() {
+                        line.append(sample[index])
+                        kept.append(cumulative[part + index])
+                    }
                 }
+                distances.append(kept)
             }
             for p in line {
                 left = min(left, p.x)
@@ -91,9 +105,41 @@ struct WorkoutRouteGeometry: Sendable {
         start = origin
         finish = last
         lines = projected
+        chain = distances
         bounds = MKMapRect(x: left, y: top, width: right - left, height: bottom - top)
         let center = MKMapPoint(x: origin.x, y: bounds.midY)
         metersPerPoint = MKMetersPerMapPointAtLatitude(center.coordinate.latitude)
+    }
+
+    /// Clip at the same ground distances as the pace breakdown. Longitude
+    /// has already been unwrapped and each pause keeps its own subpath.
+    func segment(_ span: Range<Double>) -> [[MKMapPoint]] {
+        guard !span.isEmpty, span.lowerBound >= 0 else { return [] }
+        var result: [[MKMapPoint]] = []
+        for (line, distances) in zip(lines, chain) {
+            guard let last = distances.last, let first = distances.first,
+                  first < span.upperBound, last > span.lowerBound else { continue }
+            var low = 1, high = distances.count
+            while low < high {
+                let mid = (low + high) / 2
+                if distances[mid] <= span.lowerBound { low = mid + 1 } else { high = mid }
+            }
+            var portion: [MKMapPoint] = []
+            for i in low..<distances.count {
+                let a = distances[i - 1], b = distances[i]
+                if a >= span.upperBound { break }
+                guard b > a else { continue }
+                func interpolate(_ d: Double) -> MKMapPoint {
+                    let t = (d - a) / (b - a)
+                    let p = line[i - 1], q = line[i]
+                    return MKMapPoint(x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y))
+                }
+                if portion.isEmpty { portion.append(interpolate(max(a, span.lowerBound))) }
+                portion.append(interpolate(min(b, span.upperBound)))
+            }
+            if portion.count > 1 { result.append(portion) }
+        }
+        return result
     }
 
     var cameraRect: MKMapRect {

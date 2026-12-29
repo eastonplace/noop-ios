@@ -1,4 +1,5 @@
 # Active work
+- [x] Build 264 local review. Added the [brand guide](docs/3.0/Brand.md), monochrome screens, maps linked to splits, strength comparisons and monthly Highlights. On `391e583b`, the unsigned iPhone build and 997 product tests passed. The 263 and 264 simulator comparison confirmed a saved tap returning to Today. Phone testing and release remain separate.
 - [x] Build 263 local preview. Added feature choices, sleep and trend comparisons, daily context and a weekly training breakdown. Kept Fitness age and VO₂ max directly accessible with separate charts. Verified the unsigned Release build, 767 package tests, 148 native tests and all 65 UI journeys at `52508024`. Captured 23 simulator screenshots.
 - [x] Trends and interactive Insights review, build 262. Verified header actions, weekly comparison, recovery groups, and larger text in Simulator.
 - [x] NOOP 3.1 review build · Today, flexible training weeks, workout strain and Strava setup. Simulator and synthetic scoring checks only.

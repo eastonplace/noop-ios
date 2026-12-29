@@ -18,6 +18,9 @@ struct RunSplit: Sendable, Equatable {
     let meters: Double
     let seconds: Double
     var speed: Double { meters / seconds }
+    /// Average speed for each 1/16 of a distance unit. Use the same
+    /// interpolated active clock as the split, including the measured tail.
+    private(set) var profile: [Double] = []
 
     static func measure(_ record: TrainingRecord, units: Units) async -> [RunSplit] {
         let unit = units.unitMeters
@@ -30,6 +33,10 @@ struct RunSplit: Sendable, Equatable {
         var distance = 0.0
         var splitAt = 0.0
         var splitTime = 0.0
+        var samples: [Double] = []
+        var sampleTime = 0.0
+        var sampleAt = 0.0
+        let step = unit / 16
         var lastTime = 0.0
         for (i, point) in record.route.enumerated() {
             if i.isMultiple(of: 1024), Task.isCancelled { return [] }
@@ -49,6 +56,13 @@ struct RunSplit: Sendable, Equatable {
                 let leg = TrainingTrack.distance(previous, point)
                 // A gap inside an active period would put its lost distance in the next split.
                 guard point.segment == previous.segment, duration > 0, leg <= duration * 12 else { return [] }
+                while leg > 0, distance + leg >= sampleAt + step {
+                    let boundary = lastTime + duration * ((sampleAt + step - distance) / leg)
+                    guard boundary > sampleTime, samples.count < 16_000 else { return [] }
+                    samples.append(step / (boundary - sampleTime))
+                    sampleAt += step
+                    sampleTime = boundary
+                }
                 while leg > 0, distance + leg >= splitAt + unit {
                     let boundary = lastTime + duration * ((splitAt + unit - distance) / leg)
                     guard boundary > splitTime, pieces.count < 1000 else { return [] }
@@ -71,6 +85,15 @@ struct RunSplit: Sendable, Equatable {
         } else if let last = pieces.popLast() {
             pieces.append(RunSplit(meters: last.meters + max(0, tail), seconds: last.seconds + max(0, record.seconds - splitTime)))
         }
-        return pieces.count > 1 ? pieces : []
+        guard pieces.count > 1 else { return [] }
+        if distance - sampleAt >= 10, record.seconds > sampleTime {
+            samples.append((distance - sampleAt) / (record.seconds - sampleTime))
+        }
+        for i in pieces.indices {
+            let lo = min(i * 16, samples.count)
+            let hi = min(lo + 16, samples.count)
+            pieces[i].profile = Array(samples[lo..<hi])
+        }
+        return pieces
     }
 }

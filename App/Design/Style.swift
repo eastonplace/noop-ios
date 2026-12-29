@@ -2,28 +2,21 @@ import SwiftUI
 import NOOPLogic
 
 enum Palette {
-    static let canvas = Color.black
-    static let panel = Color(hex: 0x121214)
-    static let raised = Color(hex: 0x212124)
-    static let soft = Color(hex: 0xB1B5BB)
-    static let faint = Color(hex: 0x888E96)
-    static let ink = Color.white
-    static let blue = Color(hex: 0x009EFE)
-    static let sleep = Color(hex: 0x86ABC8)
-    static let coral = Color(hex: 0xFF2342)
-    static let orange = Color(hex: 0xEEA943)
-    static let yellow = Color(hex: 0xFFDE0A)
-    static let highRecovery = Color(hex: 0x20D54A)
-    static let divider = Color.white.opacity(0.145)
+    static let canvas = NOOPInk.canvas
+    static let panel = NOOPInk.panel
+    static let raised = NOOPInk.raised
+    static let soft = NOOPInk.secondary
+    static let faint = NOOPInk.quiet
+    static let ink = NOOPInk.text
+    static let blue = NOOPInk.strain
+    static let sleep = NOOPInk.night
+    static let coral = NOOPInk.pulse
+    static let orange = NOOPInk.caution
+    static let yellow = NOOPInk.moderate
+    static let highRecovery = NOOPInk.high
+    static let divider = NOOPInk.rule
 
-    static func recovery(_ value: Double?) -> Color {
-        switch RecoveryBand(value) {
-        case .low: coral
-        case .moderate: yellow
-        case .high: highRecovery
-        case nil: faint
-        }
-    }
+    static func recovery(_ value: Double?) -> Color { NOOPInk.recovery(value) }
 }
 
 extension Color {
@@ -38,7 +31,8 @@ extension Measure {
         case .recovery, .hrv, .steps, .mood: Palette.ink
         case .strain, .trainingLoad: Palette.blue
         case .respiratoryRate, .oxygen, .hydration: Palette.sleep
-        case .sleep, .sleepMinutes, .efficiency, .deep, .rem, .sleepNeed, .sleepDebt: Palette.sleep
+        case .sleep, .sleepMinutes, .efficiency, .sleepNeed, .sleepDebt: Palette.ink
+        case .deep, .rem: Palette.sleep
         case .heartRate, .restingHR: Palette.coral
         case .stress, .temperature, .energy, .weight, .caffeine: Palette.ink
         }

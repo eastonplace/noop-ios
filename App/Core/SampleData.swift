@@ -56,7 +56,7 @@ enum SampleData {
         }
         let oldest = state == "calibrating" ? 2 : 183
         let todayKey = clock.key(today)
-        let includeFitness = state == "run"
+        let includeFitness = state == "run" || state == "studio"
         var history = [DayHistory]()
         var strains = [Date: Double]()
         let profile = AthleteProfile(age: 29, maximumHR: 191, restingHR: 52, weightKg: 73,
@@ -161,6 +161,10 @@ enum SampleData {
                     }
                 }
                 try await pulse(source, start: date, until: cutoff, key: key)
+            }
+            if state == "studio", index >= -30 {
+                try await studioSessions(source, day: date, offset: index)
+                continue
             }
             if current, state == "hybrid" {
                 let finish = min(now, date.addingTimeInterval(12 * 3600))

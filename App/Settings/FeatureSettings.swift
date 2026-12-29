@@ -24,7 +24,14 @@ struct FeatureSettings: View {
             } header: {
                 Text("Daily log")
             } footer: {
-                SettingsHint("Choosing a tracker turns on Journal in Today. Turn off Journal to pause all three. Your entries stay saved.")
+                SettingsHint("Choosing a tracker adds Journal to Today. Turning it off keeps your entries.")
+            }
+            Section {
+                feature("Run map previews", "map", "runMaps", isOn: $prefs.value.features.runMaps)
+            } header: {
+                Text("Workouts")
+            } footer: {
+                SettingsHint("Show streets on saved runs. Turn off to load Apple Maps only when you tap a route. Shared receipts omit the route.")
             }
         }
         .navigationTitle("Features")

@@ -5,12 +5,15 @@ open-source NOOP, forked at upstream 9.0.1 in July 2026. Its own version history
 
 ## Versions and releases
 
-**Current work is the owner-approved NOOP 3.0 rewrite, currently 3.3.0 build 263.**
+**Current work is the owner-approved NOOP 3.0 rewrite, currently 3.4.0 build 264.**
 Use 2.0.4 (256) as the behavior and upgrade reference. Keep the earlier entries, bundle ID,
 app group and pairing and history boundaries. Scope the new product to iPhone and WHOOP.
 See [the plan](docs/3.0/Plan.md), [the comparison](docs/3.0/Current-parity.md) and
 [module verification](Tools/ci/Module-transition.md). The historic 2.0 staging batch is closed.
 Local qualification does not authorize a phone install, strap operation, upload or release.
+
+Use the [NOOP brand guide](docs/3.0/Brand.md) and [visual sheet](docs/3.0/Brand.html) for interface work.
+Start with the shared color roles and review the rendered changes at standard and accessibility sizes.
 
 Every PR that changes what a user sees or how the app behaves ships a version bump and a What's New entry.
 

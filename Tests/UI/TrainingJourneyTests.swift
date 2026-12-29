@@ -160,6 +160,7 @@ final class TrainingJourneyTests: XCTestCase {
             format: "label == '105 lb × 6' OR label == '105 kg × 6'"
         )).firstMatch
         _ = reveal(corrected, in: app)
+        XCTAssertEqual(app.buttons["workout.sets.exercise"].firstMatch.value as? String, "Expanded")
     }
 
     @MainActor private func reveal(_ target: XCUIElement, in app: XCUIApplication,

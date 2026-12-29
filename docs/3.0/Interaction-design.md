@@ -1,5 +1,7 @@
 # NOOP interaction design
 
+See the [visual sheet](Brand.html) and [screen and component rules](Brand.md) for current design decisions.
+
 ## Identity
 
 The N and P join around an open counter. The two white strokes form one silhouette with no gradients, shadows or baked-in corner radius. The SVG in `NOOPMark.imageset` is the source for the black 1024 px home icon, onboarding and About. The middle optical proof was selected for this build. The 29 pt and 60 pt versions use the same geometry. Inspect both whenever the cuts change. iOS supplies its own masking and appearances, as described in [Apple’s app icon guidance](https://developer.apple.com/design/human-interface-guidelines/app-icons).
@@ -63,7 +65,17 @@ The timer stays first. Distance, average pace and GPS accuracy share a row. The 
 
 One strip covers observed time. Drag horizontally or tap the strip to inspect a zone. Tap the legend to reach even a short segment, or adjust the strip with VoiceOver. Vertical movement still scrolls the page. The highlighted trace uses the recording’s maximum heart rate when available. Missing time stays outside the bar. Whole seconds across the legend sum to the observed clock. The stored measurements keep their fractional precision. Imported WHOOP percentages remain separate and estimated.
 
-Review shows active time, distance, pace and pulse before saving. The saved receipt adds a local route drawing and access to the full workout. Only opening the map requests the basemap. The ordinary receipt image omits precise locations. Route export is a separate action. The full view changes identity with the workout so a previous file, map or deletion prompt cannot cross over to another run. Test a GPS-off start, a paused gap, a poor fix and a partial final split in both units.
+Review shows active time, distance, pace and pulse before saving. A saved outdoor run draws the local track above the numbers. A [MapKit snapshot](https://developer.apple.com/documentation/mapkit/mkmapsnapshotter) adds a muted street background when Run map previews is on in Settings → Features. With that option off, only tapping a route requests streets. Today and the run grid use local outlines. Selecting a split clips the track by cumulative distance and does not request another image. Keep the native map attribution visible. Screen and export state belong to the selected workout ID.
+
+The ordinary share image omits GPS locations and private notes. Export route is a separate, labeled action. Check a GPS-off start, a paused gap, a poor fix and a partial final split in both units.
+
+## Workout details and Highlights
+
+Keep Today on its selected date after dismissing a workout. Opening an external link still follows its existing Train route. On a lift, select a muscle group to see the exercises that contributed working sets. A first attempt, warm-up or tied weight is never described as a new weight record. The personal records list separately identifies the earliest receipt at each best weight.
+
+Compare only earlier completed sessions in the same discipline. Suggest the latest run within 15% of distance, a session within 20% of duration for a sport without distance, or a lift with a shared exercise. When no such match exists, suggest the latest earlier workout of that type. Let the person choose another one.
+
+Under Train → History → Highlights, tap or scrub a calendar month to find sessions that started on that local day. Count multiple sessions once toward active days. The month share image includes daily duration, totals and the month. It leaves out locations, activity titles, notes, heart readings and health scores.
 
 ## Daily detail
 

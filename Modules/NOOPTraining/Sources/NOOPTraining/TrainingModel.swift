@@ -160,8 +160,14 @@ public final class TrainingModel {
     public var recentWorkoutCount: Int { index.summaries.count }
 
     private(set) var index = TrainingIndex() {
-        didSet { previousSets.removeAll(keepingCapacity: false) }
+        didSet {
+            previousSets.removeAll(keepingCapacity: false)
+            outlines.removeAll(keepingCapacity: false)
+            historyRevision &+= 1
+        }
     }
+    @ObservationIgnored var outlines: [UUID: WorkoutOutline?] = [:]
+    private(set) var historyRevision: UInt64 = 0
     @ObservationIgnored private var previousSets: [UUID: Performance?] = [:]
 
     func previousPerformance(for id: UUID) -> Performance? {

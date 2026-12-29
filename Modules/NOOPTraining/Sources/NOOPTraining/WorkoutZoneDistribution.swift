@@ -12,6 +12,11 @@
         var estimated = false
         @Environment(\.dynamicTypeSize) private var type
 
+        private func color(_ index: Int) -> Color {
+            if compact || selection == index { return Ink.zones[index] }
+            return Color(white: 0.29 + Double(index) * 0.138)
+        }
+
         var body: some View {
             if let data = ZoneDistribution(times: times, maximum: maximum) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -67,7 +72,7 @@
                     for index in data.times.indices where data.times[index] > 0 {
                         let end = start + size.width * data.share(index)
                         let rect = CGRect(x: start, y: 0, width: end - start, height: size.height)
-                        let color = Ink.zones[index]
+                        let color = color(index)
                         context.fill(Path(rect), with: .color(selection == nil || selection == index ? color : color.opacity(0.36)))
                         if start > 0, end - start > 2 {
                             context.fill(Path(CGRect(x: start, y: 0, width: 1, height: size.height)), with: .color(.black))
@@ -75,7 +80,7 @@
                         start = end
                     }
                 }
-                .frame(height: compact ? 10 : 14)
+                .frame(height: compact ? 10 : 8)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .frame(height: 44)
                 .contentShape(Rectangle())
@@ -116,7 +121,7 @@
                     } label: {
                         VStack(spacing: 4) {
                             HStack(spacing: 4) {
-                                Circle().fill(Ink.zones[index]).frame(width: 6, height: 6)
+                                Circle().fill(color(index)).frame(width: 6, height: 6)
                                 Text(index == 0 ? "Rest" : "Z\(index)")
                                     .foregroundStyle(selection == index ? .white : Ink.secondary)
                             }.font(.caption)

@@ -161,7 +161,7 @@ private struct NightHeadline: View {
                             HStack(alignment: .firstTextBaseline, spacing: 1) {
                                 Text(hub.units.value(score, .sleep)).numeric(42, relativeTo: .largeTitle)
                                 if score != nil { Text("%").font(.title3) }
-                            }.foregroundStyle(Palette.sleep).lineLimit(1).minimumScaleFactor(0.7)
+                            }.foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.7)
                         }.contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityLabel("Sleep score")
@@ -692,10 +692,10 @@ extension StageInterval.Stage {
     }
     var color: Color {
         switch self {
-        case .awake: Color(hex: 0xEC6972)
-        case .rem: Color(hex: 0xA9CAEC)
-        case .light: Color(hex: 0x6699DE)
-        case .deep: Color(hex: 0x4773BE)
+        case .awake: Color(hex: 0xF7F8FA)
+        case .rem: Color(hex: 0xC0D1DF)
+        case .light: Color(hex: 0x8296AB)
+        case .deep: Color(hex: 0x526982)
         default: Palette.soft
         }
     }
@@ -752,7 +752,7 @@ private struct SleepPlan: View {
                     FlexibleRow {
                         VStack(alignment: .leading, spacing: 5) {
                             Label("Bedtime", systemImage: "moon.fill").captionLabel()
-                            Text(stamp(bed)).numeric(26).foregroundStyle(Palette.sleep)
+                            Text(stamp(bed)).numeric(26).foregroundStyle(Palette.ink)
                                 .lineLimit(1).minimumScaleFactor(0.68).accessibilityIdentifier("sleep.plan.bed")
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         VStack(spacing: 5) {

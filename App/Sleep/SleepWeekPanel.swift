@@ -158,7 +158,7 @@ private struct SleepTiming: View {
         let length = Language.duration(minutes: night.asleep)
         let latest = focus == nil && night.id == week.nights.last?.id
         let bright = latest || active
-        let tint = bright ? Color.white : Palette.sleep
+        let tint = bright ? Color.white : Palette.faint
         let date = night.day.formatted(.dateTime.weekday(.abbreviated))
         return Button {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { focus = active ? nil : night.id }
@@ -234,7 +234,7 @@ private struct DebtReview: View {
                         let latest = night.id == week.nights.last?.id
                         VStack(spacing: 5) {
                             RoundedRectangle(cornerRadius: 2)
-                                .fill(latest ? Palette.sleep : Palette.soft.opacity(0.43))
+                                .fill(latest ? Palette.ink : Palette.soft.opacity(0.43))
                                 .frame(height: max(1, (night.debt ?? 0) / peak * 44))
                                 .opacity(night.debt == nil ? 0 : 1)
                             Text(night.day, format: .dateTime.weekday(.narrow)).font(.caption2)

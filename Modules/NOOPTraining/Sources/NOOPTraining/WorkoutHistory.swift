@@ -245,32 +245,55 @@
     private struct SetList: View {
         let sets: [TrainingSet]
         let units: Units
+        var initiallyExpanded = true
+        @State private var toggled = Set<UUID>()
+
         var body: some View {
             let grouped = Dictionary(grouping: sets, by: \.exerciseID)
-            let order = sets.reduce(into: [UUID]()) { ids, set in
-                if !ids.contains(set.exerciseID) { ids.append(set.exerciseID) }
-            }
-            ForEach(order, id: \.self) { id in
-                if let entries = grouped[id], let first = entries.first {
+            let order = sets.filter { grouped[$0.exerciseID]?.first?.id == $0.id }
+            ForEach(order) { first in
+                let id = first.exerciseID
+                if let entries = grouped[id] {
+                    // One row already conveys the whole exercise, including
+                    // any corrected reps. Only summarize longer groups.
+                    let expanded = (initiallyExpanded || entries.count == 1) != toggled.contains(id)
                     TrainingSection {
-                        HStack(spacing: 12) {
-                            if let move = Movement.byID[first.exerciseID], move.name == first.exercise {
-                                ExerciseImage(move: move)
-                            }
-                            Text(first.exercise).font(.body.weight(.medium)).accessibilityAddTraits(.isHeader)
-                        }
-                        ForEach(LiftEntry.numbered(entries), id: \.set.id) { entry in
-                            let item = entry.set
-                            ReadingRow {
-                                Text(entry.label).foregroundStyle(Ink.secondary)
-                                Spacer()
-                                Text("\(units.load(item.weightKg)) \(units.weightUnit) × \(item.reps)")
-                                    .monospacedDigit()
-                                if let rpe = item.rpe {
-                                    Text("RPE \(rpe.formatted())").foregroundStyle(.secondary).font(.footnote)
+                        Button {
+                            if !toggled.insert(id).inserted { toggled.remove(id) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                if let move = Movement.byID[id], move.name == first.exercise {
+                                    ExerciseImage(move: move)
                                 }
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(first.exercise).font(.body.weight(.medium))
+                                    if !expanded {
+                                        let best = entries.filter { !$0.isWarmup }.map(\.weightKg).max()
+                                        let total = entries.count == 1 ? "1 set" : "\(entries.count) sets"
+                                        let top = best.flatMap { $0 > 0 ? " · Up to \(units.load($0)) \(units.weightUnit)" : nil }
+                                        Text(total + (top ?? "")).font(.footnote).foregroundStyle(Ink.secondary)
+                                    }
+                                }
+                                Spacer(minLength: 2)
+                                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                    .font(.footnote.weight(.medium)).foregroundStyle(Ink.secondary)
+                            }.frame(minHeight: 48).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                            .accessibilityIdentifier("workout.sets.exercise")
+                        if expanded {
+                            ForEach(LiftEntry.numbered(entries), id: \.set.id) { entry in
+                                let item = entry.set
+                                ReadingRow {
+                                    Text(entry.label).foregroundStyle(Ink.secondary)
+                                    Spacer()
+                                    Text("\(units.load(item.weightKg)) \(units.weightUnit) × \(item.reps)")
+                                        .monospacedDigit()
+                                    if let rpe = item.rpe {
+                                        Text("RPE \(rpe.formatted())").foregroundStyle(.secondary).font(.footnote)
+                                    }
+                                }
+                                if !item.note.isEmpty { Text(item.note).font(.footnote).foregroundStyle(Ink.secondary) }
                             }
-                            if !item.note.isEmpty { Text(item.note).font(.footnote).foregroundStyle(Ink.secondary) }
                         }
                     }
                 }
@@ -305,7 +328,11 @@
                                 .padding(.vertical, 16)
                         }
                     } else {
-                        ReceiptCard(record: record, units: model.units)
+                        ReceiptCard(record: record, units: model.units, showExercises: !record.isLift)
+                        if record.isLift {
+                            Divider()
+                            LiftOverview(sets: record.sets).padding(.top, 16)
+                        }
                     }
                     Divider()
                     Button { model.showDetail(record) } label: {
@@ -334,7 +361,7 @@
 
     /// The share sheet requests a PNG only on export. Saving a session never
     /// draws a second view hierarchy or holds a second copy of the workout image.
-    private struct ReceiptImage: Transferable {
+    struct ReceiptImage: Transferable {
         let record: TrainingRecord
         let units: Units
         static var transferRepresentation: some TransferRepresentation {
@@ -342,7 +369,7 @@
                 .suggestedFileName { _ in "NOOP-workout.png" }
         }
 
-        @MainActor private func render() throws -> Data {
+        @MainActor func render() throws -> Data {
             let renderer = ImageRenderer(content:
                 ReceiptCard(record: record, units: units)
                     .frame(width: 350).padding(16).background(Ink.canvas).foregroundStyle(.white)
@@ -357,6 +384,7 @@
     private struct ReceiptCard: View {
         let record: TrainingRecord
         let units: Units
+        var showExercises = true
         @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = 44
         @Environment(\.dynamicTypeSize) private var type
 
@@ -396,6 +424,9 @@
                     Divider()
                     ReadingRow {
                         if record.isLift || record.meters > 0 { Reading(Units.clock(record.seconds), "Active time") }
+                        if record.isOutdoorRun, record.meters >= 10 {
+                            Reading(units.pace(meters: record.meters, seconds: record.seconds), "Pace /\(units.distanceUnit)")
+                        }
                         if record.isLift {
                             Reading("\(record.sets.count)", "Sets")
                         } else if let average = record.averageBPM {
@@ -406,7 +437,7 @@
                         }
                     }
                 }
-                if record.isLift && !record.sets.isEmpty {
+                if showExercises && record.isLift && !record.sets.isEmpty {
                     Divider()
                     let groups = Dictionary(grouping: record.sets, by: \.exerciseID)
                     ForEach(
@@ -435,12 +466,7 @@
         @State private var confirmingRemoval = false
         @State private var linkedHeart: WorkoutHeartDetails?
         @State private var didCheckHeart = false
-        @State private var splits: [RunSplit] = []
         @State private var exportableRouteID: UUID?
-        private struct SplitKey: Equatable {
-            let id: UUID
-            let metric: Bool
-        }
         var body: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -453,7 +479,7 @@
                                 Text(record.start, format: Date.FormatStyle(date: .abbreviated, time: .shortened))
                                     .font(.subheadline).foregroundStyle(Ink.secondary)
                             }.frame(maxWidth: .infinity, alignment: .leading)
-                            SportArtwork(sport: record.isLift ? "Lift" : record.sport, dimension: 56,
+                            SportArtwork(sport: record.isLift ? "Lift" : record.sport, dimension: 76,
                                          routine: record.isLift ? record.title : nil)
                         }
                         TrainingSection {
@@ -464,6 +490,7 @@
                                 Text(record.note).foregroundStyle(Ink.secondary)
                             }
                         }
+                        if record.isLift { LiftOverview(sets: record.sets) }
                         if !record.route.isEmpty {
                             TrainingSection {
                                 Kicker("Route")
@@ -473,7 +500,6 @@
                     }
                     WorkoutHeartSummary(record: record, linked: linkedHeart, checked: didCheckHeart)
                     if record.isOutdoorRun {
-                        if !splits.isEmpty { RunSplitList(splits: splits, units: model.units) }
                         if record.strain != nil || record.energyKcal != nil || record.effort != nil || !record.note.isEmpty {
                             TrainingSection {
                                 if record.strain != nil || record.energyKcal != nil || record.effort != nil {
@@ -505,6 +531,7 @@
                             .font(.footnote).foregroundStyle(Ink.secondary)
                         }
                     }
+                    WorkoutComparisonPanel(model: model, record: record)
                     if let interval = record.interval {
                         TrainingSection {
                             Kicker("Interval plan")
@@ -525,7 +552,7 @@
                                 .accessibilityIdentifier("train.correction.open")
                         }
                     }
-                    SetList(sets: record.sets, units: model.units)
+                    SetList(sets: record.sets, units: model.units, initiallyExpanded: false)
                     if model.canRemove(record.id) {
                         Button("Delete workout", role: .destructive) { confirmingRemoval = true }
                             .font(.subheadline).frame(maxWidth: .infinity, minHeight: 44)
@@ -547,6 +574,13 @@
             .disabled(model.busy)
             .navigationTitle(record.isOutdoorRun ? "Outdoor run" : "Workout")
             .accessibilityIdentifier("train.workout.detail")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    ShareLink(item: ReceiptImage(record: record, units: model.units), preview: SharePreview("Workout receipt")) {
+                        Label("Share receipt", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
+                    }.accessibilityIdentifier("workout.detail.share")
+                }.plainChrome()
+            }
             .accessibilityHidden(model.editingLift)
             .allowsHitTesting(!model.editingLift)
             .sheet(isPresented: $model.editingLift) {
@@ -565,12 +599,6 @@
                       (try? await TrainingRouteExport.hasRoute(in: record)) == true,
                       !Task.isCancelled else { return }
                 exportableRouteID = record.id
-            }
-            .task(id: SplitKey(id: record.id, metric: model.units.metric)) {
-                splits = []
-                guard record.isOutdoorRun, !record.route.isEmpty else { return }
-                let measured = await RunSplit.measure(record, units: model.units)
-                if !Task.isCancelled { splits = measured }
             }
             .noopRefresh(active: !model.editingLift && !confirmingRemoval, busy: model.busy || !didCheckHeart) {
                 await refreshRecovery()
@@ -595,34 +623,64 @@
     private struct WorkoutStats: View {
         let record: TrainingRecord
         let units: Units
+        @Environment(\.dynamicTypeSize) private var type
+        @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 43
 
         var body: some View {
-            ReadingRow {
-                Reading(Units.clock(record.seconds), "Active time")
-                if record.isLift {
-                    Reading("\(record.sets.count)", "Sets")
-                    Reading(units.load(record.volumeKg), "Volume · \(units.weightUnit)")
-                } else if record.meters > 0 {
-                    distance
+            let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                         : AnyLayout(HStackLayout(alignment: .bottom, spacing: 10))
+            layout {
+                if record.isLift, record.volumeKg > 0 {
+                    figure(units.weight(record.volumeKg).formatted(.number.precision(.fractionLength(0...1))),
+                           "Volume · \(units.weightUnit)")
+                    ReadingRow(spacing: 24) {
+                        WorkoutNumber(Units.clock(record.seconds), "Active time")
+                        WorkoutNumber(Set(record.sets.map(\.exerciseID)).count.formatted(), "Exercises")
+                    }
+                } else if !record.isLift, record.meters >= 10 {
+                    figure(units.distance(record.meters), "Distance · \(units.distanceUnit)")
+                    ReadingRow(spacing: 24) {
+                        WorkoutNumber(units.pace(meters: record.meters, seconds: record.seconds), "Avg pace /\(units.distanceUnit)")
+                        WorkoutNumber(Units.clock(record.seconds), "Active time")
+                    }
                 } else {
-                    effort
+                    figure(Units.clock(record.seconds), "Active time")
+                    if record.isLift { WorkoutNumber(Set(record.sets.map(\.exerciseID)).count.formatted(), "Exercises") }
+                    else { ReadingRow(spacing: 24) { effort } }
                 }
             }
-            if record.isLift && record.meters > 0 { ReadingRow { distance } }
-            if (record.isLift || record.meters > 0) && (record.strain != nil || record.energyKcal != nil) {
-                ReadingRow { effort }
+            if record.isLift && record.meters > 0 {
+                ReadingRow {
+                    WorkoutNumber(units.distance(record.meters), "Distance · \(units.distanceUnit)")
+                    WorkoutNumber(units.pace(meters: record.meters, seconds: record.seconds), "Avg pace /\(units.distanceUnit)")
+                }
+            }
+            if (record.isLift || record.meters >= 10) && (record.strain != nil || record.energyKcal != nil) {
+                HStack(spacing: 18) {
+                    if let strain = record.strain {
+                        Text("\(units.strain(strain)) strain").foregroundStyle(NOOPInk.strain)
+                    }
+                    if let kcal = record.energyKcal {
+                        Text("\(kcal.formatted(.number.precision(.fractionLength(0)))) kcal").foregroundStyle(Ink.secondary)
+                    }
+                }.font(.subheadline.monospacedDigit())
             }
         }
 
-        @ViewBuilder private var distance: some View {
-            Reading(units.distance(record.meters), units.distanceUnit)
-            Reading(units.pace(meters: record.meters, seconds: record.seconds), "Pace /\(units.distanceUnit)")
+        private func figure(_ value: String, _ caption: String) -> some View {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(value).font(.system(size: size)).monospacedDigit().tracking(-1)
+                    .lineLimit(1).minimumScaleFactor(0.56)
+                Text(caption).font(.caption).foregroundStyle(Ink.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
 
         @ViewBuilder private var effort: some View {
-            if let strain = record.strain { Reading(units.strain(strain), "Strain", tint: Ink.zones[2]) }
+            if let strain = record.strain { WorkoutNumber(units.strain(strain), "Strain").foregroundStyle(NOOPInk.strain) }
             if let energy = record.energyKcal {
-                Reading(energy.formatted(.number.precision(.fractionLength(0))), "Calories")
+                WorkoutNumber(energy.formatted(.number.precision(.fractionLength(0))), "Calories")
             }
         }
     }

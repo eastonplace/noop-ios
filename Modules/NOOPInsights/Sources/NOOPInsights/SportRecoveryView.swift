@@ -23,7 +23,7 @@ struct SportRecoveryView: View {
                     Text("Record a workout and sync the following morning. This view uses up to 90 days ending on the selected date and respects your baseline reset.").note()
                 } else {
                     Text("Next-day Recovery").figure()
-                    Text("Each workout day counts once. Multiple sports on one day appear together. Averages need four scored mornings.").note()
+                    Text("Each day counts once, even with two workouts. Averages need four scored mornings.").note()
                     ForEach(result.groups) { sport in
                         NavigationLink {
                             SportDays(sport: sport, reference: result.referenceMean, clock: data.clock, units: units)
@@ -31,6 +31,7 @@ struct SportRecoveryView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack {
+                                    SportArtwork(sport: sport.name, dimension: 28).accessibilityHidden(true)
                                     Text(sport.name).font(.body.weight(.medium))
                                     Spacer()
                                     if let mean = sport.mean { Text(number(mean) + "%").figure(.body) }
@@ -39,7 +40,7 @@ struct SportRecoveryView: View {
                                 }
                                 Text("\(sport.pairs.count) of \(sport.days) workout days paired").note()
                                 if let mean = sport.mean {
-                                    ProgressView(value: mean, total: 100).tint(.white)
+                                    ProgressView(value: mean, total: 100).tint(NOOPInk.recovery(mean))
                                         .padding(.vertical, 4).accessibilityHidden(true)
                                 }
                                 if let mean = sport.mean, let reference = result.referenceMean {
@@ -120,7 +121,7 @@ private struct SportDays: View {
     private func group(_ label: String, mean: Double) -> some View {
         VStack(spacing: 8) {
             Reading(label, number(mean) + "%")
-            ProgressView(value: mean, total: 100).tint(.white).accessibilityHidden(true)
+            ProgressView(value: mean, total: 100).tint(NOOPInk.recovery(mean)).accessibilityHidden(true)
         }
     }
 }

@@ -1087,6 +1087,25 @@ final class Hub {
         return { [weak self] in self?.open(route) }
     }
 
+    /// The workout sheet belongs to the root. Opening a receipt on Today
+    /// should keep that date and scroll position, even on a two-workout day.
+    func reviewTodayWorkout(_ id: UUID) {
+        guard ready, tab == .today, panel == nil, !training.hasPendingEditor else {
+            open(.workout(id))
+            return
+        }
+        cancelNavigation()
+        presentWorkout(id)
+    }
+
+    private func presentWorkout(_ id: UUID) {
+        guard !training.hasPendingEditor else { return }
+        workoutRoute = Task { [weak self] in
+            guard let self, !Task.isCancelled, !training.hasPendingEditor else { return }
+            await training.openDetail(id)
+        }
+    }
+
     func open(_ route: ExternalRoute) {
         guard ready else { pendingRoute = route; return }
         guard preferences.value.allows(route) else { return }
@@ -1111,11 +1130,7 @@ final class Hub {
         case .workout(let id):
             panel = nil
             tab = .train
-            guard !training.hasPendingEditor else { return }
-            workoutRoute = Task { [weak self] in
-                guard let self, !Task.isCancelled, !training.hasPendingEditor else { return }
-                await training.openDetail(id)
-            }
+            presentWorkout(id)
         case .sleep: panel = nil; tab = .sleep
         case .alarms: tab = .sleep; panel = .alarms
         case .trends(.heartRate): tab = .today; panel = .measure(.heartRate)

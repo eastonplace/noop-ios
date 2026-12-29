@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOOP · Brand and interface guide</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#000;--fg:#fff;--panel:#121214;--raised:#222326;--secondary:#b4b6ba;--quiet:#909398;
+  --track:#333538;--comparison:#85898f;--line:rgba(255,255,255,.19);
+  --strain:#009efe;--pulse:#ff4057;--night:#a8bcd1;--caution:#eea943;
+  --high:#20d54a;--moderate:#ffde0a;--low:#ff2342;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.page{margin:auto;width:100%;max-width:1200px;padding:46px 65px 29px}
+header,.between,footer,.pair,.key{display:flex;align-items:center;justify-content:space-between}
+header{height:78px;padding-bottom:26px;border-bottom:1px solid var(--line)}
+.mark{width:109px;display:block}
+header .word{display:flex;align-items:center;gap:30px}
+h1{font-size:26px;font-weight:500;letter-spacing:-.045em}
+.small{font-size:16px;line-height:1.4;color:var(--secondary)}
+.meta,.label,code,.cap,.tag{font:500 14px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em}
+.meta,.label,.cap{text-transform:uppercase;letter-spacing:.09em}
+.meta{color:var(--secondary)}
+.hero{display:grid;grid-template-columns:1fr 1.05fr;gap:50px;padding:31px 0 31px}
+.heroText{align-self:center}
+h2{font-size:75px;font-weight:500;line-height:.98;letter-spacing:-.047em}
+.heroText p{font-size:21px;letter-spacing:-.022em;line-height:1.38;color:var(--secondary);max-width:442px;margin-top:24px}
+.example{position:relative;display:flex;flex-direction:column;justify-content:space-between;background:var(--panel);overflow:hidden;
+  padding:26px 27px 24px;min-height:304px;border-radius:14px;isolation:isolate}
+.route{position:absolute;inset:-7px 0 auto auto;width:210px;height:223px;z-index:-1}
+.route path{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.path{stroke:white}.leg{stroke:var(--strain);stroke-width:5.5px!important}
+.example .name{font-size:22px;font-weight:500;letter-spacing:-.028em}
+.example .detail{color:var(--secondary);margin-top:4px;font-size:16px}
+.example .number{font-size:76px;letter-spacing:-.05em;line-height:1.05}
+.number span{font-size:.4em;color:var(--secondary);margin-left:8px;letter-spacing:-.035em}
+.split{display:grid;position:relative;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.split button{display:flex;flex-direction:column;min-width:0;min-height:65px;gap:7px;align-items:center;padding:2px 0 0}
+.split b{font-weight:500;font-size:17px}.split em{font-size:13px;font-style:normal;color:var(--secondary)}
+.split button[aria-pressed=true]{color:var(--strain)}
+.split button[aria-pressed=true] em{color:white}
+.split svg{height:26px;width:100%;fill:currentColor}
+.section{border-top:1px solid var(--line);padding:24px 0 24px}
+h3{font-size:29px;font-weight:500;letter-spacing:-.038em}
+h3 .no{font:500 15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--quiet);margin-right:16px;letter-spacing:.02em;vertical-align:4px}
+.colorNotes{font-size:17px;color:var(--secondary);letter-spacing:-.01em}
+.swatches{display:grid;gap:10px;grid-template-columns:repeat(6,1fr);margin-top:23px}
+.swatches div{min-width:0}
+.swatches i{display:block;height:39px;background:var(--tone);border-radius:5px;margin-bottom:10px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.13)}
+.swatches strong{display:block;font-weight:500;font-size:17px;letter-spacing:-.017em}
+code{display:block;font-size:14px;color:var(--secondary);letter-spacing:.01em;margin-top:4px}
+.swatches.signal{margin-top:24px}
+.swatches.signal i{height:7px;border-radius:2px}
+.swatches .bands{grid-column:span 3;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.signal .small{font-size:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:54px}
+.two>div:nth-child(2){border-left:1px solid var(--line);padding-left:37px;margin-left:-12px}
+.type{margin-top:17px}
+.type .pair{align-items:baseline;min-height:39px}
+.type span:last-child{font-size:16px;color:var(--secondary);letter-spacing:-.005em;text-align:right}
+.type .lead{font-size:54px;letter-spacing:-.055em;font-weight:400}
+.type .title{font-size:28px;font-weight:500;letter-spacing:-.035em}
+.type .body{font-size:20px;font-weight:400;letter-spacing:-.015em}
+.type .caption{font-size:16px;color:var(--secondary)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0 17px}
+.metrics b{font-size:39px;font-weight:400;letter-spacing:-.05em}
+.metrics .small{display:block}
+.metrics b em{font-size:17px;font-style:normal;margin-left:3px;letter-spacing:-.02em;color:var(--secondary)}
+.rule{height:1px;background:var(--line);margin:4px 0 12px}
+.detailNote{font-size:17px;letter-spacing:-.012em;line-height:1.45;color:var(--secondary)}
+.dials{display:flex;align-items:end;justify-content:space-between;max-width:476px;gap:10px;margin:22px 0 17px}
+.dial{text-align:center;width:29%}.dial:nth-child(2){width:33.4%}
+.face{position:relative;aspect-ratio:1;margin:0 auto 9px;width:100%}
+.face svg{display:block;width:100%;transform:rotate(-90deg)}
+.face circle{stroke-width:4.7;stroke-linecap:round;fill:none;stroke:var(--raised)}
+.face circle+circle{stroke:var(--tone)}
+.face b{font-size:39px;position:absolute;inset:0;display:grid;place-items:center;font-weight:400;letter-spacing:-.04em}
+.dial:nth-child(2) b{font-size:45px}.dial:nth-child(3) b{font-size:33px}
+.dial span{font-size:17px;letter-spacing:-.01em;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.dial span svg{width:11px;height:11px;fill:var(--tone)}
+.key{gap:22px}
+.traces{margin-top:18px}
+.traces .key{justify-content:start;margin:11px 0}
+.key svg{width:155px;height:47px;flex-shrink:0;overflow:visible}
+.key b{display:block;font-size:18px;letter-spacing:-.025em;font-weight:500;margin-bottom:2px}
+.key .small{line-height:1.28}
+footer{border-top:1px solid var(--line);padding-top:20px}
+footer .small{font-size:15px}
+@media screen and (max-width:1000px){
+.page{padding:36px}h2{font-size:6.4vw}.hero{gap:28px}.heroText p{font-size:18px;max-width:350px}
+.example{padding:20px;min-height:276px}.route{width:150px;height:180px}
+.example .number{font-size:62px}.two{gap:38px}.two>div:nth-child(2){padding-left:24px}
+.type span:last-child,.small,.key .small{font-size:15px}.metrics b{font-size:32px}
+.key svg{width:118px}.face b{font-size:3.5vw}.dial:nth-child(2) b{font-size:4vw}.dial:nth-child(3) b{font-size:3vw}
+}
+@media screen and (max-width:790px){
+.page{padding:27px 22px;max-width:610px}header{height:auto;padding-bottom:19px}.mark{width:72px}
+header .word{gap:14px}h1{font-size:20px}.meta{font-size:11px}.hero,.two{grid-template-columns:1fr;gap:24px}
+.hero{padding:28px 0}.heroText p{font-size:18px;margin-top:15px;max-width:95%}
+h2{font-size:clamp(47px,11vw,64px)}.two>div:nth-child(2){border-left:0;margin:0;padding:24px 0 0;border-top:1px solid var(--line)}
+h3{font-size:24px}.between,footer{flex-wrap:wrap;gap:9px}.colorNotes{font-size:15px}
+.swatches{grid-template-columns:repeat(3,1fr);row-gap:19px}.swatches strong{font-size:16px}
+.type .pair{gap:8px}.type span:last-child{font-size:14px}.type .lead{font-size:44px}
+.type .body{font-size:18px}.type .title{font-size:22px}.type .caption{font-size:14px}
+.metrics .small{font-size:14px}.dial span{font-size:14px}.dials{gap:8px}
+.face b{font-size:min(8vw,41px)}.dial:nth-child(2) b{font-size:min(9vw,44px)}.dial:nth-child(3) b{font-size:min(6.7vw,34px)}
+.key{gap:14px}.key svg{width:31%}
+}
+@media screen and (max-width:450px){
+.meta{display:none}.page{padding:23px 17px}.heroText p{max-width:none}.example{min-height:257px;padding:17px}
+.route{width:113px;height:165px;right:0}.example .number{font-size:52px}
+.example .name{font-size:19px}.example .detail{font-size:14px}.split{gap:5px}.split b{font-size:14px}
+.swatches{gap:15px 6px}.swatches strong{font-size:14px}code{font-size:12px}.signal .small{font-size:12px}
+.type .pair{min-height:44px}.type span:last-child{max-width:50%}.metrics b{font-size:30px}
+.dial span{font-size:13px;gap:4px}.key .small{font-size:14px}
+}
+@page{size:letter;margin:0}
+@media print{body{background:#000}.page{zoom:.68;width:1200px;margin:0}}
+</style>
+</head>
+<body>
+<main class="page">
+<header>
+<div class="word"><div class="mark" aria-label="NOOP"><svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%" viewBox="0 0 298 141.5">
+  <g transform="scale(1 1.105) translate(-61 -70)" fill="#fff">
+    <path d="M61 195 L101 85 Q102 82 105 82 H127 Q129 82 130 84 L148 124 L150 119 C165 78 211 56 254 83 L244 106 C217 89 188 96 176 126 L154 179 C139 166 129 142 119 122 L93 192 Q92 195 89 195 Z"/>
+    <path d="M162 185 L172 162 C198 179 229 171 241 139 L250 115 C261 86 283 71 311 71 C344 71 366 100 357 132 C351 154 333 168 311 168 H291 L282 193 Q281 195 279 195 H254 L265 162 Q272 141 293 141 H311 C338 141 340 98 311 98 C292 98 283 107 276 125 L267 149 C250 195 202 211 162 185 Z"/>
+  </g>
+</svg></div><h1>Brand guidelines</h1></div>
+<span class="meta">iPhone&nbsp;&nbsp; / &nbsp;&nbsp;v3.4</span>
+</header>
+<section class="hero">
+<div class="heroText">
+<h2>Put the<br>workout first.</h2>
+<p>Lead with the route, the muscles trained or the night’s sleep stages. Give one number the largest type. Use color to explain what changed.</p>
+</div>
+<div class="example">
+<svg class="route" viewBox="0 0 185 230" aria-label="Example route with the selected mile highlighted">
+<path class="path" pathLength="1000" d="M29.15 196.63 L33.80 203.04 L42.21 207.46 L49.26 207.73 L59.71 202.71 L63.51 195.18 L68.17 191.74 L71.42 185.27 L70.47 180.58 L71.82 176.68 L81.17 168.36 L82.17 163.47 L91.47 156.14 L94.48 148.61 L100.23 143.13 L101.28 135.66 L105.33 128.13 L104.98 123.64 L111.38 114.66 L117.33 109.63 L123.04 99.66 L127.09 96.49 L130.19 87.77 L131.84 80.37 L139.14 70.60 L141.59 62.07 L148.95 56.06 L152.90 47.48 L159.00 38.16 L155.10 35.26 L143.89 31.95 L136.44 26.27 L129.59 30.96 L123.44 40.41 L117.58 45.30 L112.98 53.62 L106.98 58.97 L103.58 67.95 L95.58 75.35 L91.82 83.08 L90.17 92.86 L81.82 103.10 L79.67 113.40 L72.77 123.18 L69.97 132.03 L60.71 141.08 L60.71 145.97 L56.41 153.89 L48.26 158.85 L45.91 168.89 L39.05 175.49 L37.10 184.81 L29.00 191.94"/>
+<path class="leg" id="leg" pathLength="1000" d="M29.15 196.63 L33.80 203.04 L42.21 207.46 L49.26 207.73 L59.71 202.71 L63.51 195.18 L68.17 191.74 L71.42 185.27 L70.47 180.58 L71.82 176.68 L81.17 168.36 L82.17 163.47 L91.47 156.14 L94.48 148.61 L100.23 143.13 L101.28 135.66 L105.33 128.13 L104.98 123.64 L111.38 114.66 L117.33 109.63 L123.04 99.66 L127.09 96.49 L130.19 87.77 L131.84 80.37 L139.14 70.60 L141.59 62.07 L148.95 56.06 L152.90 47.48 L159.00 38.16 L155.10 35.26 L143.89 31.95 L136.44 26.27 L129.59 30.96 L123.44 40.41 L117.58 45.30 L112.98 53.62 L106.98 58.97 L103.58 67.95 L95.58 75.35 L91.82 83.08 L90.17 92.86 L81.82 103.10 L79.67 113.40 L72.77 123.18 L69.97 132.03 L60.71 141.08 L60.71 145.97 L56.41 153.89 L48.26 158.85 L45.91 168.89 L39.05 175.49 L37.10 184.81 L29.00 191.94"/>
+<g id="pins"></g>
+</svg>
+<div><div class="name">Morning run</div>
+<div class="detail" id="splitLabel" aria-live="polite">Mile 3 · 9:22 /mi</div></div>
+<div class="number">4.28<span>mi</span></div>
+<div class="split" role="group" aria-label="Select a split"><button type="button" aria-label="Mile 1 · 10:12 /mi"><b>10:12</b><svg viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="12" width="4" height="16" rx="1.5"/><rect x="6" y="11" width="4" height="17" rx="1.5"/><rect x="12" y="11" width="4" height="17" rx="1.5"/><rect x="18" y="13" width="4" height="15" rx="1.5"/><rect x="24" y="14" width="4" height="14" rx="1.5"/><rect x="30" y="14" width="4" height="14" rx="1.5"/><rect x="36" y="14" width="4" height="14" rx="1.5"/><rect x="42" y="14" width="4" height="14" rx="1.5"/><rect x="48" y="14" width="4" height="14" rx="1.5"/><rect x="54" y="13" width="4" height="15" rx="1.5"/><rect x="60" y="12" width="4" height="16" rx="1.5"/><rect x="66" y="11" width="4" height="17" rx="1.5"/><rect x="72" y="11" width="4" height="17" rx="1.5"/><rect x="78" y="12" width="4" height="16" rx="1.5"/><rect x="84" y="15" width="4" height="13" rx="1.5"/><rect x="90" y="16" width="4" height="12" rx="1.5"/></svg><em>1</em></button>
+<button type="button" aria-label="Mile 2 · 9:30 /mi"><b>9:30</b><svg viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="11" width="4" height="17" rx="1.5"/><rect x="6" y="11" width="4" height="17" rx="1.5"/><rect x="12" y="10" width="4" height="18" rx="1.5"/><rect x="18" y="7" width="4" height="21" rx="1.5"/><rect x="24" y="6" width="4" height="22" rx="1.5"/><rect x="30" y="6" width="4" height="22" rx="1.5"/><rect x="36" y="7" width="4" height="21" rx="1.5"/><rect x="42" y="8" width="4" height="20" rx="1.5"/><rect x="48" y="9" width="4" height="19" rx="1.5"/><rect x="54" y="9" width="4" height="19" rx="1.5"/><rect x="60" y="9" width="4" height="19" rx="1.5"/><rect x="66" y="9" width="4" height="19" rx="1.5"/><rect x="72" y="9" width="4" height="19" rx="1.5"/><rect x="78" y="7" width="4" height="21" rx="1.5"/><rect x="84" y="6" width="4" height="22" rx="1.5"/><rect x="90" y="6" width="4" height="22" rx="1.5"/></svg><em>2</em></button>
+<button type="button" aria-label="Mile 3 · 9:22 /mi"><b>9:22</b><svg viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="3" width="4" height="25" rx="1.5"/><rect x="6" y="4" width="4" height="24" rx="1.5"/><rect x="12" y="6" width="4" height="22" rx="1.5"/><rect x="18" y="9" width="4" height="19" rx="1.5"/><rect x="24" y="10" width="4" height="18" rx="1.5"/><rect x="30" y="9" width="4" height="19" rx="1.5"/><rect x="36" y="7" width="4" height="21" rx="1.5"/><rect x="42" y="5" width="4" height="23" rx="1.5"/><rect x="48" y="5" width="4" height="23" rx="1.5"/><rect x="54" y="6" width="4" height="22" rx="1.5"/><rect x="60" y="7" width="4" height="21" rx="1.5"/><rect x="66" y="7" width="4" height="21" rx="1.5"/><rect x="72" y="8" width="4" height="20" rx="1.5"/><rect x="78" y="8" width="4" height="20" rx="1.5"/><rect x="84" y="8" width="4" height="20" rx="1.5"/><rect x="90" y="8" width="4" height="20" rx="1.5"/></svg><em>3</em></button>
+<button type="button" aria-label="Mile 4 · 9:08 /mi"><b>9:08</b><svg viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="9" width="4" height="19" rx="1.5"/><rect x="6" y="7" width="4" height="21" rx="1.5"/><rect x="12" y="5" width="4" height="23" rx="1.5"/><rect x="18" y="2" width="4" height="26" rx="1.5"/><rect x="24" y="1" width="4" height="27" rx="1.5"/><rect x="30" y="3" width="4" height="25" rx="1.5"/><rect x="36" y="6" width="4" height="22" rx="1.5"/><rect x="42" y="8" width="4" height="20" rx="1.5"/><rect x="48" y="8" width="4" height="20" rx="1.5"/><rect x="54" y="6" width="4" height="22" rx="1.5"/><rect x="60" y="4" width="4" height="24" rx="1.5"/><rect x="66" y="3" width="4" height="25" rx="1.5"/><rect x="72" y="3" width="4" height="25" rx="1.5"/><rect x="78" y="4" width="4" height="24" rx="1.5"/><rect x="84" y="5" width="4" height="23" rx="1.5"/><rect x="90" y="6" width="4" height="22" rx="1.5"/></svg><em>4</em></button>
+<button type="button" aria-label="Last 0.28 mi · 10:43 /mi"><b>10:43</b><svg viewBox="0 0 96 28" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="11" width="4" height="17" rx="1.5"/><rect x="22" y="13" width="4" height="15" rx="1.5"/><rect x="44" y="16" width="4" height="12" rx="1.5"/><rect x="66" y="17" width="4" height="11" rx="1.5"/><rect x="88" y="17" width="4" height="11" rx="1.5"/></svg><em>0.28</em></button>
+</div>
+</div>
+</section>
+<section class="section">
+<div class="between">
+<h3><span class="no">01</span>Color</h3>
+<p class="colorNotes">Use gray for context. Reserve color for a metric, state or selection.</p>
+</div>
+<div class="swatches">
+<div style="--tone:var(--bg)"><i></i><strong>Canvas</strong><code>#000000</code></div>
+<div style="--tone:var(--panel)"><i></i><strong>Panel</strong><code>#121214</code></div>
+<div style="--tone:var(--raised)"><i></i><strong>Controls</strong><code>#222326</code></div>
+<div style="--tone:var(--track)"><i></i><strong>Track</strong><code>#333538</code></div>
+<div style="--tone:var(--secondary)"><i></i><strong>Context</strong><code>#B4B6BA</code></div>
+<div style="--tone:var(--fg)"><i></i><strong>Reading</strong><code>#FFFFFF</code></div>
+</div>
+<div class="swatches signal">
+<div style="--tone:var(--strain)"><i></i><strong>Strain · focus</strong><code>#009EFE</code></div>
+<div style="--tone:var(--pulse)"><i></i><strong>Heart rate</strong><code>#FF4057</code></div>
+<div style="--tone:var(--night)"><i></i><strong>Sleep stages</strong><code>#A8BCD1</code></div>
+<div style="--tone:var(--high)"><i></i><strong>High <span class="small">67–100</span></strong><code>#20D54A</code></div>
+<div style="--tone:var(--moderate)"><i></i><strong>Moderate <span class="small">34–66</span></strong><code>#FFDE0A</code></div>
+<div style="--tone:var(--low)"><i></i><strong>Low <span class="small">0–33</span></strong><code>#FF2342</code></div>
+</div>
+</section>
+<section class="section two">
+<div>
+<h3><span class="no">02</span>SF Pro</h3>
+<div class="type">
+<div class="pair"><span class="lead">41:12</span><span>42–46 pt · Regular</span></div>
+<div class="pair"><span class="title">Morning run</span><span>20–22 pt · Medium</span></div>
+<div class="pair"><span class="body">Working sets</span><span>17 pt · Body</span></div>
+<div class="pair"><span class="caption">Average pace /mi</span><span>12–15 pt · Secondary</span></div>
+</div>
+<p class="detailNote">Use tabular digits for changing values. Keep units small and close to the measurement.</p>
+</div>
+<div>
+<h3><span class="no">03</span>Spacing &amp; touch</h3>
+<div class="metrics">
+<div><b>16<em>pt</em></b><span class="small">Page edge</span></div>
+<div><b>44<em>pt</em></b><span class="small">Min. target</span></div>
+<div><b>1<em>px</em></b><span class="small">Hairline</span></div>
+</div>
+<div class="rule"></div>
+<p class="detailNote">Use 4–8 pt inside a reading and 14–20 pt between groups. Give maps the full width. Stack columns as text grows.</p>
+<p class="detailNote" style="margin-top:12px">A tap selects. A horizontal drag inspects. A vertical drag scrolls the page.</p>
+</div>
+</section>
+<section class="section two">
+<div>
+<h3><span class="no">04</span>Today rings</h3>
+<div class="dials" aria-label="Sample readings">
+<div class="dial" style="--tone:white">
+<div class="face"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle pathLength="100" cx="50" cy="50" r="47" stroke-dasharray="92 100"/></svg><b>92</b></div>
+<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a7 7 0 1 0 7 8A6 6 0 0 1 8 1"/></svg>Sleep</span>
+</div>
+<div class="dial" style="--tone:var(--high)">
+<div class="face"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle pathLength="100" cx="50" cy="50" r="47" stroke-dasharray="84 100"/></svg><b>84</b></div>
+<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15C6 13 0 9 0 5a4 4 0 0 1 8-1A4 4 0 0 1 16 5c0 4-6 8-8 10"/></svg>Recovery</span>
+</div>
+<div class="dial" style="--tone:var(--strain)">
+<div class="face"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle pathLength="100" cx="50" cy="50" r="47" stroke-dasharray="60 100"/></svg><b>12.6</b></div>
+<span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 0 2 9h5l-1 7 8-10H9z"/></svg>Strain</span>
+</div>
+</div>
+<p class="detailNote">Keep Sleep white and Recovery slightly larger. Place each 8 pt icon beside its label. Leave the center for the value.</p>
+</div>
+<div>
+<h3><span class="no">05</span>Chart states</h3>
+<div class="traces">
+<div class="key">
+<svg viewBox="0 0 158 48" aria-hidden="true"><path fill="none" stroke="#ff4057" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" d="M1 40 7 34 12 37 17 21 22 24 28 15 33 16 38 13 41 17 46 16 52 28 59 27 65 22 68 24 72 20 77 17 82 22 87 8 92 11 98 9 104 6 109 11 112 14 119 8 123 13 129 9 138 21 143 16 147 17 154 10"/><circle cx="154" cy="10" r="3.7" fill="#ff4057"/></svg>
+<div><b>Current reading</b><span class="small">Reserve the strong color for the measurement in focus.</span></div>
+</div>
+<div class="key">
+<svg viewBox="0 0 158 48" aria-hidden="true"><g fill="#85898f"><rect y="23" width="11" height="23" rx="1"/><rect x="32" y="12" width="11" height="34" rx="1"/><rect x="64" y="21" width="11" height="25" rx="1"/><rect x="96" y="5" width="11" height="41" rx="1"/><rect x="128" y="25" width="11" height="21" rx="1"/></g><g fill="white"><rect x="13" y="15" width="13" height="31" rx="1"/><rect x="45" y="20" width="13" height="26" rx="1"/><rect x="77" y="10" width="13" height="36" rx="1"/><rect x="109" y="15" width="13" height="31" rx="1"/><rect x="141" y="3" width="13" height="43" rx="1"/></g></svg>
+<div><b>Comparison</b><span class="small">Pair today with a quieter prior value. Label both periods.</span></div>
+</div>
+<div class="key">
+<svg viewBox="0 0 158 48" aria-hidden="true"><path d="M1 35 18 24 30 27 42 12 56 25M99 18 114 11 124 16 135 9 153 14" stroke="white" stroke-width="2.25" fill="none" stroke-linejoin="round"/><path d="M70 24h15" fill="none" stroke="#909398" stroke-width="2"/></svg>
+<div><b>Missing reading</b><span class="small">Leave a gap. Use a dash for the value and a dotted ring for a missing score.</span></div>
+</div>
+</div>
+</div>
+</section>
+<footer><span class="small">Keep the mark in its original proportions. Use the full white mark on black.</span><span class="meta">NOOP &nbsp; / &nbsp; Design</span></footer>
+</main>
+<script>
+const track=document.querySelector('.path'), focus=document.querySelector('.leg');
+const label=document.querySelector('#splitLabel'), dots=document.querySelector('#pins');
+const buttons=[...document.querySelectorAll('.split button')];
+const length=track.getTotalLength();
+let selected;
+function show(i){
+  selected=i===selected?-1:i;
+  buttons.forEach((b,n)=>b.setAttribute('aria-pressed',n===selected?'true':'false'));
+  const active=selected>=0;
+  const a=active?selected/4.28:0,b=active?Math.min(1,(selected+1)/4.28):1;
+  track.style.opacity=active ? .48 : 1;
+  focus.setAttribute('stroke-dasharray',1000*(b-a)+' 1100');
+  focus.setAttribute('stroke-dashoffset',-1000*a);
+  focus.style.display=active?'':'none';
+  label.textContent=active?buttons[selected].getAttribute('aria-label'):'9:38 /mi · 41:12';
+  dots.replaceChildren();
+  for(const p of [a,b]){
+    const pt=track.getPointAtLength(p*length);
+    const el=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    const attrs={cx:pt.x,cy:pt.y,r:4.9,fill:'#101013',stroke:(active&&p===b)?'#009efe':'white','stroke-width':2.4};
+    for(const k of Object.keys(attrs)) el.setAttribute(k,attrs[k]);
+    dots.append(el);
+  }
+}
+buttons.forEach((button,i)=>button.addEventListener('click',()=>show(i)));
+show(2);
+</script>
+</body>
+</html>

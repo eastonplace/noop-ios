@@ -58,6 +58,7 @@ struct AppContent: View {
                             .presentationBackground(Palette.canvas)
                     }
                     .trainingSession(model: hub.training)
+                    .environment(\.runStreetMaps, hub.preferences.value.features.runMaps)
                     .disabled(!hub.ready)
                     .onChange(of: hub.canOpenEditorLink) { _, canOpen in
                         if canOpen { hub.resolveEditorLink() }

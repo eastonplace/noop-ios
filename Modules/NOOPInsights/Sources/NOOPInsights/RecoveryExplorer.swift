@@ -34,14 +34,14 @@ struct RecoveryExplorer: View {
                             .font(.subheadline.weight(.medium))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .foregroundStyle(factor == item ? .white : Ink.muted)
-                            .background(Color(white: factor == item ? 0.185 : 0.065), in: .rect(cornerRadius: 9))
+                            .background(factor == item ? NOOPInk.track : NOOPInk.panel, in: .rect(cornerRadius: 9))
                             .contentShape(Rectangle())
                     }
                     .accessibilityAddTraits(factor == item ? .isSelected : [])
                     .accessibilityIdentifier(item == .sleep ? "insights.sleep" : "insights.strain")
                 }
             }
-            .padding(3).background(Color(white: 0.065), in: .rect(cornerRadius: 12))
+            .padding(3).background(NOOPInk.panel, in: .rect(cornerRadius: 12))
             let values = RecoveryComparison(data: data, factor: factor, days: days, units: units)
             if values.samples.count < 8 || values.cuts.isEmpty {
                 Text(factor == .sleep ? "Compare at least eight mornings with recovery scores and different amounts of sleep."
@@ -62,8 +62,8 @@ private struct RecoverySplitChart: View {
     @State private var selection: Double?
     @State private var showingDays = false
     @Environment(\.dynamicTypeSize) private var type
-    private let left = Color(red: 0.66, green: 0.59, blue: 1)
-    private let right = Color(red: 0.27, green: 0.85, blue: 0.83)
+    private let left = Color.white
+    private var right: Color { factor == .sleep ? NOOPInk.night : NOOPInk.strain }
 
     private func index(for target: Double?) -> Int {
         let cuts = comparison.cuts
@@ -84,8 +84,8 @@ private struct RecoverySplitChart: View {
             AnyLayout(HStackLayout(spacing: 18))
         VStack(alignment: .leading, spacing: 12) {
             layout {
-                reading("Under \(format(split))", groups.below, left)
-                reading("\(format(split)) or more", groups.above, right)
+                reading("Under \(format(split))", groups.below, left, square: false)
+                reading("\(format(split)) or more", groups.above, right, square: true)
             }
             graph(split, below: groups.below.mean, above: groups.above.mean)
             HStack {
@@ -101,7 +101,7 @@ private struct RecoverySplitChart: View {
                 Button { selection = cuts[min(cuts.count - 1, current + 1)] } label: {
                     Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
                 }.disabled(current == cuts.count - 1).accessibilityLabel("Raise cutoff").accessibilityIdentifier("insights.plus")
-            }.background(Color(white: 0.065), in: .rect(cornerRadius: 12))
+            }.background(NOOPInk.panel, in: .rect(cornerRadius: 12))
             if let low = groups.below.mean, let high = groups.above.mean {
                 let gap = high - low
                 let phrase = abs(gap) < 0.05 ? "about the same" : "\(number(abs(gap))) points " + (gap > 0 ? "higher" : "lower")
@@ -112,7 +112,7 @@ private struct RecoverySplitChart: View {
             } else {
                 Text("Each side needs four readings to compare averages. Move the cutoff to include more days.").note()
             }
-            Text("Each dot is a morning. Colored lines mark averages. Drag the divider to regroup days. These patterns don’t establish cause.")
+            Text("Drag the divider to compare mornings. Lines show averages. A pattern alone can’t tell you the cause.")
                 .font(.footnote).foregroundStyle(Ink.muted)
             Button { showingDays = true } label: {
                 HStack {
@@ -131,10 +131,10 @@ private struct RecoverySplitChart: View {
         }
     }
 
-    private func reading(_ title: String, _ group: RecoveryComparison.Group, _ tint: Color) -> some View {
+    private func reading(_ title: String, _ group: RecoveryComparison.Group, _ tint: Color, square: Bool) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                Circle().fill(tint).frame(width: 8, height: 8)
+                RoundedRectangle(cornerRadius: square ? 1 : 4).fill(tint).frame(width: 8, height: 8).accessibilityHidden(true)
                 Text(title).font(.subheadline)
             }
             Text(group.mean.map { number($0) + "%" } ?? "—").figure().foregroundStyle(tint)
@@ -165,6 +165,7 @@ private struct RecoverySplitChart: View {
                 ForEach(comparison.samples) { sample in
                     PointMark(x: .value(factor.rawValue, sample.input), y: .value("Recovery", sample.recovery))
                         .foregroundStyle((sample.input < split ? left : right).opacity(0.88))
+                        .symbol(sample.input < split ? BasicChartSymbolShape.circle : BasicChartSymbolShape.square)
                         .symbolSize(36)
                         .accessibilityLabel(sample.id)
                         .accessibilityValue("\(format(sample.input)), recovery \(units.value(sample.recovery, .recovery, units: true))")

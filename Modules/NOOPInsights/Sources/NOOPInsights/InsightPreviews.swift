@@ -87,8 +87,8 @@ struct NightlySignals: View {
 
     private func accent(_ entry: Vital) -> Color {
         switch entry.position {
-        case .usual: .mint
-        case .high, .low: .orange
+        case .usual: .white
+        case .high, .low: NOOPInk.caution
         case nil: Ink.muted
         }
     }

@@ -48,7 +48,7 @@ struct BodyView: View {
                         field = Attribute.allCases.first { item in recent.contains { $0.body[item] != nil } } ?? .weight
                     }
                 }
-                TrendPanel(field.rawValue, unit: field.unit(units), color: Ink.blue, days: snapshot.days) { day in
+                TrendPanel(field.rawValue, unit: field.unit(units), color: .white, days: snapshot.days) { day in
                     day.body[field].map { field.converted($0, units: units) }
                 }
             }

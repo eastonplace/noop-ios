@@ -158,14 +158,14 @@ struct WeekExplorer: View {
         switch metric {
         case .recovery:
             switch RecoveryBand(reading) {
-            case .high: Color(red: 0.1, green: 0.84, blue: 0.33)
-            case .moderate: Color(red: 1, green: 0.85, blue: 0.08)
-            case .low: Ink.coral
+            case .high: NOOPInk.high
+            case .moderate: NOOPInk.moderate
+            case .low: NOOPInk.low
             case nil: Ink.muted
             }
         case .sleepMinutes: .white
-        case .hrv: .mint
-        case .steps: .orange
+        case .hrv: .white
+        case .steps: .white
         default: Ink.tint(metric)
         }
     }

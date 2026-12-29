@@ -4,6 +4,12 @@ public struct FeatureChoices: Codable, Equatable, Sendable {
     public var trainingPlans = true
     public var breathe = false
     public var journal: Bool
+    // Optional for compatibility with preferences written before 3.4.
+    private var streetMaps: Bool?
+    public var runMaps: Bool {
+        get { streetMaps ?? true }
+        set { streetMaps = newValue }
+    }
     private var water = false
     private var coffee = false
     private var checkIn = false

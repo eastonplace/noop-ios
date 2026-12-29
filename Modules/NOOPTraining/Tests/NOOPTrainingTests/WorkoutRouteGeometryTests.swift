@@ -18,6 +18,23 @@ struct WorkoutRouteGeometryTests {
         return run
     }
 
+    @Test func localOutlineKeepsGapsButNoMapPositionAndBoundsWork() async throws {
+        let points = (0..<900).map { i in
+            fix(Double(i), -73.986 + Double(i) * 0.00002, lat: 40.72, segment: i < 300 ? 0 : 1)
+        }
+        var run = record(points)
+        let trace = try #require(await WorkoutOutline.make(run))
+        #expect(trace.lines.count == 2)
+        let all = trace.lines.flatMap { $0 }
+        #expect(all.count < 250)
+        #expect(all.allSatisfy { (-0.00001...1.00001).contains($0.x) && (-0.00001...1.00001).contains($0.y) })
+        #expect(abs((all.first?.x ?? 1) - 0) < 0.00001)
+        #expect(abs((all.last?.x ?? 0) - 1) < 0.00001)
+        run.sport = "Treadmill"
+        #expect(await WorkoutOutline.make(run) == nil)
+        #expect(await WorkoutOutline.make(record([])) == nil)
+    }
+
     @Test func disjointRunsStaySeparateEvenWhenSegmentIDsRepeat() throws {
         var run = record([
             fix(0, 0), fix(1, 0.00001),
@@ -124,6 +141,27 @@ struct WorkoutRouteGeometryTests {
         #expect(abs(try #require(plot.lines[0].last).coordinate.longitude - 0.49999) < 1e-8)
         #expect(abs(plot.lines[1][0].coordinate.longitude - 0.5) < 1e-8)
         #expect(abs(plot.finish.coordinate.longitude - 0.99999) < 1e-8)
+    }
+
+    @Test func selectedDistanceInterpolatesAndNeverJoinsAcrossGaps() throws {
+        let run = record([fix(0, 0), fix(10, 0.001), fix(20, 0.5, segment: 1), fix(30, 0.501, segment: 1)])
+        let geometry = try WorkoutRouteGeometry(run)
+        let leg = TrainingTrack.distance(run.route[0], run.route[1])
+        let selected = geometry.segment((leg / 2)..<(1.5 * leg))
+        try #require(selected.count == 2)
+        #expect(abs(selected[0][0].coordinate.longitude - 0.0005) < 1e-8)
+        #expect(abs(selected[0][1].coordinate.longitude - 0.001) < 1e-8)
+        #expect(abs(selected[1][0].coordinate.longitude - 0.5) < 1e-8)
+        #expect(abs(selected[1][1].coordinate.longitude - 0.5005) < 1e-8)
+        #expect(geometry.segment(300..<310).isEmpty)
+        #expect(geometry.segment(10..<10).isEmpty)
+    }
+
+    @Test func selectedDistanceStaysLocalAtDateLine() throws {
+        let plot = try WorkoutRouteGeometry(record([fix(0, 179.999), fix(30, -179.999)]))
+        let segment = try #require(plot.segment(80..<140).first)
+        #expect(segment.count == 2)
+        #expect(abs((segment[1].x - segment[0].x) * plot.metersPerPoint - 60) < 0.5)
     }
 
     @Test func fragmentedRecordingFailsClosedWithoutConnectingOrTruncatingSegments() {

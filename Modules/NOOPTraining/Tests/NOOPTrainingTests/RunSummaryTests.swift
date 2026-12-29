@@ -99,7 +99,11 @@ private func route(pause: Bool = false, speed: Double = 4) -> TrainingRecord {
         #expect(abs(rows[0].seconds - units.unitMeters / 4) < 0.001)
         #expect(abs(rows.map(\.seconds).reduce(0, +) - 1000) < 0.001)
         #expect(abs(rows.map(\.meters).reduce(0, +) - 4000) < 0.001)
-        for row in rows { #expect(abs(row.speed - 4) < 0.001) }
+        for row in rows {
+            #expect(abs(row.speed - 4) < 0.001)
+            #expect((1...16).contains(row.profile.count))
+            #expect(row.profile.allSatisfy { abs($0 - 4) < 0.001 })
+        }
     }
 }
 

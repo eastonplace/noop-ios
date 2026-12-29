@@ -13,8 +13,8 @@ struct WeekBuilder: View {
     @State private var selected = 0
     @State private var problem: String?
     @State private var removing: UUID?
-    private let lift = Color(red: 0.61, green: 0.79, blue: 1)
-    private let cardio = Color(red: 0.47, green: 0.9, blue: 0.72)
+    private let lift = Color.white
+    private let cardio = NOOPInk.secondary
     private let labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private let sports = ["Running", "Treadmill run", "Cycling", "Indoor cycle", "Rowing", "Walking", "Pool swim", "Pickleball"]
     private var routines: [Routine] { model.index.routines.filter { !$0.items.isEmpty } }

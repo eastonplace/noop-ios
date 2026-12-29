@@ -5,12 +5,12 @@ enum TrainDestination: Hashable {
     case routine(UUID)
     case library, progress, schedule(Date)
     case plan(Date, UUID? = nil), editPlan(TrainingPlan)
-    case plates, history, manual, settings
+    case plates, history, highlights, manual, settings
 
     var protectsEditor: Bool {
         switch self {
         case .builder, .newRoutine, .importRoutines, .routine, .plan, .editPlan, .manual, .plates, .settings: true
-        case .lift, .library, .progress, .schedule, .history: false
+        case .lift, .library, .progress, .schedule, .history, .highlights: false
         }
     }
 
@@ -140,7 +140,7 @@ enum TrainDestination: Hashable {
                                     let enrolled = model.hasUpcomingBlock(in: calendar)
                                     NavigationLink(value: TrainDestination.builder) {
                                         HStack(spacing: 12) {
-                                            Image(systemName: enrolled ? "calendar" : "calendar.badge.plus").foregroundStyle(Ink.zones[1])
+                                            Image(systemName: enrolled ? "calendar" : "calendar.badge.plus").foregroundStyle(Ink.secondary)
                                             Text(enrolled ? "Manage training plan" : "Build a training plan").font(.body.weight(.medium))
                                             Spacer()
                                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(Ink.secondary)
@@ -315,11 +315,18 @@ enum TrainDestination: Hashable {
         }
 
         private func startAction(_ title: String, id: String, action: @escaping () -> Void) -> some View {
-            Button(action: action) {
-                Text(title).multilineTextAlignment(.center)
-                .font(.subheadline.weight(.medium))
-                .frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
-                .foregroundStyle(Ink.accent)
+            let primary = id == "workout"
+            return Button(action: action) {
+                HStack(spacing: 7) {
+                    Image(systemName: primary ? "plus" : "dumbbell").accessibilityHidden(true)
+                    Text(title).multilineTextAlignment(.center)
+                }
+                .font(.body.weight(.medium))
+                .padding(.horizontal, 6).padding(.vertical, 4)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle(primary ? Ink.canvas : Ink.accent)
+                .background(primary ? Ink.accent : NOOPInk.raised, in: Capsule())
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("train.start." + id)
@@ -360,16 +367,15 @@ enum TrainDestination: Hashable {
                     }
                 }
                 if !model.isActive {
-                    HStack(spacing: 0) {
+                    HStack(spacing: 10) {
                         startAction("Workout", id: "workout") { model.openSession() }
-                        Divider().frame(height: 20)
                         startAction("Quick Lift", id: "lift") {
                             quickLift = QuickLiftRequest(id: model.configurationID)
                         }
                         .disabled(model.busy)
                         .accessibilityHint("Choose a starting exercise, then review your lift.")
                     }
-                    .overlay(alignment: .bottom) { Divider() }
+                    .padding(.vertical, 8)
                 }
             }
         }
@@ -410,6 +416,21 @@ enum TrainDestination: Hashable {
             let otherDays = model.index.summaries.lazy.filter { !calendar.isDate($0.start, inSameDayAs: day) }.prefix(5)
             return VStack(spacing: 10) {
                 SectionLead(title: "History", action: "See all") { path.append(.history) }
+                if !model.index.summaries.isEmpty {
+                    NavigationLink(value: TrainDestination.highlights) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "chart.bar.xaxis").font(.title3).frame(width: 32)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Highlights").font(.body.weight(.medium))
+                                Text("Month in review · Personal records")
+                                    .font(.footnote).foregroundStyle(Ink.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Ink.secondary)
+                        }.frame(minHeight: 54).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("train.highlights")
+                    Divider()
+                }
                 if otherDays.isEmpty {
                     Button("Log a past workout") { path.append(.manual) }.disabled(model.isActive)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -435,6 +456,7 @@ enum TrainDestination: Hashable {
             case .editPlan(let plan): PlanComposer(model: model, day: plan.scheduledDate(in: calendar), existing: plan)
             case .plates: PlateCalculator(metric: model.units.metric)
             case .history: TrainingHistoryView(model: model)
+            case .highlights: TrainingHighlights(model: model, month: min(day, Date()))
             case .manual: ManualWorkout(model: model)
             case .settings: TrainingSettings(model: model)
             }

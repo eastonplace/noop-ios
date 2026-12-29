@@ -785,7 +785,7 @@ private struct TrendShortcuts: View {
                 HStack(alignment: .bottom, spacing: 5) {
                     ForEach(week.indices, id: \.self) { index in
                         let score = week[index]
-                        RoundedRectangle(cornerRadius: 1.5).fill(Palette.recovery(score))
+                        RoundedRectangle(cornerRadius: 1.5).fill(index == week.indices.last ? Palette.ink : NOOPInk.comparison)
                             .frame(width: 6, height: max(2, (score ?? 0) * 0.35))
                     }
                 }.accessibilityHidden(true)

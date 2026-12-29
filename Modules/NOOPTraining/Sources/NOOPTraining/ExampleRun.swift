@@ -90,6 +90,21 @@ public enum ExampleRun {
         }
     }
 
+    /// Use the same sample course for shorter and longer simulator runs.
+    public static func section(start: Date, offset: Int, seconds: Int) throws -> TrainingRecord {
+        precondition(offset >= 0 && seconds > 0 && offset + seconds <= duration)
+        var run = TrainingSession(sport: "Running", now: start, maximum: 191, gps: true)
+        run.title = "Park run"
+        for t in stride(from: 0, through: seconds, by: 2) {
+            let date = start.addingTimeInterval(Double(t))
+            let elapsed = Double(offset + t)
+            _ = run.track.accept(fix(at: date, elapsed: elapsed), sport: run.sport)
+            _ = run.heart.add(bpm: reading(elapsed).bpm, at: date, maxHR: run.maxHR, restingHR: 52)
+        }
+        run.apply(.pause, at: start.addingTimeInterval(Double(seconds)))
+        return try run.record(route: run.track.tail)
+    }
+
     public static func completed(start: Date, pulses: [TrainingPulse]) throws -> TrainingRecord {
         var run = TrainingSession(sport: "Running", now: start, maximum: 191, gps: true)
         populate(&run, pulses: pulses)

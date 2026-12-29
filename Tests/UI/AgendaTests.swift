@@ -83,6 +83,12 @@ final class AgendaTests: XCTestCase {
         notes.tap()
         let cue = "Stay easy on the climb"
         notes.typeText(cue)
+        // On first use the keyboard can return while accessibility still
+        // reports a prefix. Wait for the exact text without sending it again.
+        if notes.value as? String != cue {
+            let exact = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", cue), object: notes)
+            XCTAssertEqual(XCTWaiter.wait(for: [exact], timeout: 3), .completed)
+        }
         XCTAssertEqual(notes.value as? String, cue)
         capture("editing-cue", app)
         app.buttons["train.plan.save"].firstMatch.tap()

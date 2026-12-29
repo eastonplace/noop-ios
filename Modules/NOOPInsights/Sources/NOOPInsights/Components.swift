@@ -4,16 +4,17 @@ import Charts
 import NOOPLogic
 
 enum Ink {
-    static let background = Color.black
-    static let blue = Color(red: 0, green: 158/255, blue: 254/255)
-    static let sleep = Color(red: 134/255, green: 171/255, blue: 200/255)
-    static let coral = Color(red: 1, green: 35/255, blue: 66/255)
-    static let muted = Color(red: 177/255, green: 181/255, blue: 187/255)
+    static let background = NOOPInk.canvas
+    static let blue = NOOPInk.strain
+    static let sleep = NOOPInk.night
+    static let coral = NOOPInk.pulse
+    static let muted = NOOPInk.secondary
 
     static func tint(_ field: Measure) -> Color {
         switch field {
         case .strain, .trainingLoad: blue
-        case .sleep, .sleepMinutes, .sleepNeed, .efficiency, .respiratoryRate, .oxygen: sleep
+        case .sleep, .sleepMinutes, .sleepNeed, .efficiency: .white
+        case .respiratoryRate, .oxygen: sleep
         case .heartRate, .restingHR: coral
         default: .white
         }
@@ -30,7 +31,7 @@ func number(_ value: Double?, _ digits: Int = 1, signed: Bool = false) -> String
 struct InsightRule: View {
     @Environment(\.displayScale) private var scale
     var body: some View {
-        Rectangle().fill(.white.opacity(0.145)).frame(height: 1 / max(1, scale)).accessibilityHidden(true)
+        Rectangle().fill(NOOPInk.rule).frame(height: 1 / max(1, scale)).accessibilityHidden(true)
     }
 }
 

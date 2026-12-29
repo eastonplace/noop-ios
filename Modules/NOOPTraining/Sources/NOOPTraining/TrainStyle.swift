@@ -3,15 +3,14 @@
     import NOOPLogic
 
     enum Ink {
-        static let canvas = Color.black
-        static let secondary = Color(white: 0.68)
-        static let accent = Color.white
-        static let pulse = Color(red: 1, green: 0.43, blue: 0.48)
+        static let canvas = NOOPInk.canvas
+        static let secondary = NOOPInk.secondary
+        static let accent = NOOPInk.text
+        static let pulse = NOOPInk.pulse
         static let zones: [Color] = [
-            secondary, Color(red: 0.58, green: 0.80, blue: 1), Color(red: 0.31, green: 0.59, blue: 1),
-            Color(red: 0.99, green: 0.81, blue: 0.32), .orange, pulse,
+            NOOPInk.quiet, NOOPInk.night, NOOPInk.strain, NOOPInk.moderate, NOOPInk.caution, NOOPInk.pulse
         ]
-        static let rule = Color.white.opacity(0.15)
+        static let rule = NOOPInk.rule
     }
 
     struct TrainingSection<Content: View>: View {

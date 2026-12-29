@@ -351,25 +351,38 @@ private struct SessionRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(workouts) { record in
+                let recap = hub.training.todaySession(record.id, start: record.start, calendar: hub.clock.calendar)
                 Button {
-                    hub.open(.workout(record.id))
+                    hub.reviewTodayWorkout(record.id)
                 } label: {
                     HStack(spacing: 14) {
                         if type <= .xLarge {
-                            SportArtwork(sport: record.origin == "lifting" ? "Strength" : record.sport, dimension: 36)
+                            if recap?.run == true {
+                                RunOutlineIcon(model: hub.training, id: record.id)
+                            } else {
+                                SportArtwork(sport: record.origin == "lifting" ? "Strength" : record.sport, dimension: 36)
+                                    .frame(width: 39, height: 39)
+                            }
                         }
                         FlexibleRow(spacing: 8) {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
-                                    Text(record.sport).font(.body.weight(.medium))
-                                    Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(Palette.highRecovery)
+                                    Text(recap?.title ?? record.sport).font(.body.weight(.medium))
+                                    Image(systemName: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.soft)
                                         .accessibilityLabel("Completed")
                                 }
                                 if hub.preferences.value.features.trainingPlans, let plan = hub.training.matchedPlan(for: record.id) {
                                     Text("Counts for \(plan.title)").font(.caption).foregroundStyle(Palette.soft)
                                 }
-                                Text("\(record.start, style: .time) · \(Language.duration(minutes: (record.duration ?? record.end.timeIntervalSince(record.start)) / 60))")
-                                    .font(.caption).foregroundStyle(Palette.soft)
+                                let duration = Language.duration(minutes: (record.duration ?? record.end.timeIntervalSince(record.start)) / 60)
+                                if let recap {
+                                    Text("\(recap.detail) · \(duration)").font(.footnote.monospacedDigit())
+                                        .foregroundStyle(Palette.soft)
+                                        .accessibilityLabel("\(record.start, style: .time), \(recap.detail), \(duration)")
+                                } else {
+                                    Text("\(record.start, style: .time) · \(duration)")
+                                        .font(.footnote).foregroundStyle(Palette.soft)
+                                }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             if let strain = record.strain {
                                 let value = hub.units.value(strain * 0.21, .strain)
@@ -380,7 +393,7 @@ private struct SessionRows: View {
                             }
                         }
                         Chev()
-                    }.frame(minHeight: 44).contentShape(Rectangle())
+                    }.frame(minHeight: 52).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("today.activity")
             }
             if needsReview {

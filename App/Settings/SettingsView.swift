@@ -24,6 +24,33 @@ private enum Setting: String, CaseIterable {
     case changes = "What’s new"
     case about = "About NOOP"
 
+    var symbol: String {
+        switch self {
+        case .profile: "person"
+        case .whoop: "sensor"
+        case .notifications: "bell"
+        case .live: "waveform.path.ecg.rectangle"
+        case .alarms: "alarm"
+        case .shortcuts: "square.stack.3d.up"
+        case .features: "switch.2"
+        case .today: "rectangle.3.group"
+        case .health: "heart"
+        case .strava: "figure.run"
+        case .data: "externaldrive"
+        case .calibration: "slider.horizontal.3"
+        case .changes: "gift"
+        case .about: "info.circle"
+        }
+    }
+
+    var row: some View {
+        HStack(spacing: 13) {
+            Image(systemName: symbol).font(.body.weight(.regular)).frame(width: 24)
+                .foregroundStyle(Palette.soft).accessibilityHidden(true)
+            Text(rawValue)
+        }
+    }
+
     var keywords: String {
         switch self {
         case .profile: "personal details goals units height weight age sex cycle period menstrual tracking heart rate sleep clock time 12 hour 24 hour"
@@ -32,7 +59,7 @@ private enum Setting: String, CaseIterable {
         case .live: "widgets heart rate workout lock screen cues broadcast"
         case .alarms: "sleep smart"
         case .shortcuts: "voice actions automation sync strap buzz journal moment Coach export readings route GPX FIT noop_sync.txt"
-        case .features: "optional training plans coach journal water hydration caffeine drinks coffee mood check in breathe breathing guided"
+        case .features: "optional training plans coach journal water hydration caffeine drinks coffee mood check in breathe breathing guided run routes offline GPS Apple Maps streets"
         case .today: "tiles recovery order steps stress"
         case .health: "permissions HealthKit routes GPS"
         case .strava: "connect sharing auto post upload run running treadmill heart rate GPS routes FIT privacy client ID secret authorize"
@@ -108,28 +135,28 @@ struct SettingsView: View {
             }
             group("Daily use", [.today, .features, .alarms, .notifications, .live], visible) {
                 if visible.contains(.features) {
-                    NavigationLink { FeatureSettings().plainBackButton() } label: { Text(Setting.features.rawValue) }
+                    NavigationLink { FeatureSettings().plainBackButton() } label: { Setting.features.row }
                         .accessibilityIdentifier("settings.features")
                 }
                 if visible.contains(.today) {
-                    NavigationLink { CustomizeView().plainBackButton() } label: { Text(Setting.today.rawValue) }
+                    NavigationLink { CustomizeView().plainBackButton() } label: { Setting.today.row }
                         .accessibilityIdentifier("settings.today")
                 }
                 if visible.contains(.alarms) {
                     NavigationLink { AlarmList().plainBackButton() } label: {
-                        LabeledContent(Setting.alarms.rawValue) {
+                        LabeledContent {
                             if let next = hub.wake.next {
                                 Text(next.date, format: .dateTime.weekday().hour().minute()).font(.subheadline.monospacedDigit())
                             } else { Text("Off").font(.subheadline) }
-                        }
+                        } label: { Setting.alarms.row }
                     }.accessibilityIdentifier("settings.alarms")
                 }
                 if visible.contains(.notifications) {
-                    NavigationLink { NotificationsView().plainBackButton() } label: { Text(Setting.notifications.rawValue) }
+                    NavigationLink { NotificationsView().plainBackButton() } label: { Setting.notifications.row }
                         .accessibilityIdentifier("settings.notifications")
                 }
                 if visible.contains(.live) {
-                    NavigationLink { LiveSettings().plainBackButton() } label: { Text(Setting.live.rawValue) }
+                    NavigationLink { LiveSettings().plainBackButton() } label: { Setting.live.row }
                         .accessibilityIdentifier("settings.live")
                 }
             }
@@ -137,20 +164,20 @@ struct SettingsView: View {
                 if visible.contains(.health) { healthLink }
                 if visible.contains(.strava) {
                     NavigationLink { StravaSettings().plainBackButton() } label: {
-                        LabeledContent(Setting.strava.rawValue) {
+                        LabeledContent {
                             Text(stravaStatus).font(.subheadline)
-                        }
+                        } label: { Setting.strava.row }
                     }.accessibilityIdentifier("settings.strava")
                 }
                 if visible.contains(.shortcuts) {
-                    NavigationLink { ShortcutGuide().plainBackButton() } label: { Text(Setting.shortcuts.rawValue) }
+                    NavigationLink { ShortcutGuide().plainBackButton() } label: { Setting.shortcuts.row }
                         .accessibilityIdentifier("settings.shortcuts")
                 }
             }
             group("History & scores", [.data, .calibration], visible) {
                 if visible.contains(.data) { dataLink }
                 if visible.contains(.calibration) {
-                    NavigationLink { CalibrationView().plainBackButton() } label: { Text(Setting.calibration.rawValue) }
+                    NavigationLink { CalibrationView().plainBackButton() } label: { Setting.calibration.row }
                         .accessibilityIdentifier("settings.calibration")
                 }
             }
@@ -158,11 +185,11 @@ struct SettingsView: View {
                 Section {
                     if visible.contains(.changes) {
                         NavigationLink { ReleasesView().plainBackButton() } label: {
-                            LabeledContent(Setting.changes.rawValue, value: AppChangelog.currentVersion)
+                            LabeledContent { Text(AppChangelog.currentVersion).font(.subheadline) } label: { Setting.changes.row }
                         }.accessibilityIdentifier("settings.row.recentUpdates")
                     }
                     if visible.contains(.about) {
-                        NavigationLink { AboutView().plainBackButton() } label: { Text(Setting.about.rawValue) }
+                        NavigationLink { AboutView().plainBackButton() } label: { Setting.about.row }
                             .accessibilityIdentifier("settings.about")
                     }
                 } header: { if search.isEmpty { Text("NOOP") } }
@@ -200,13 +227,13 @@ struct SettingsView: View {
     @ViewBuilder private var healthLink: some View {
         if let session = hub.source, let health = hub.health {
             NavigationLink { HealthSettingsView(session: session, bridge: health).plainBackButton() } label: {
-                Text(Setting.health.rawValue)
+                Setting.health.row
             }.accessibilityIdentifier("settings.health")
         } else {
-            LabeledContent(Setting.health.rawValue) {
+            LabeledContent {
                 Text(hub.preferences.isolated ? "Separate library" : hub.launch.quiet ? "Off in preview" : "Reconnect to enable")
                     .font(.subheadline)
-            }
+            } label: { Setting.health.row }
         }
     }
 
@@ -226,7 +253,7 @@ struct SettingsView: View {
                         await hub.rescore(.manual, reload: true)
                     }
                 }).task { if hub.training.restoring { await hub.training.restore() } }.plainBackButton()
-            } label: { Text(Setting.data.rawValue) }
+            } label: { Setting.data.row }
             .accessibilityIdentifier("settings.data")
             if session.store.isIsolated && !hub.launch.quiet { OriginalCleanup(session: session) }
         }

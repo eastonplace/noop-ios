@@ -48,3 +48,14 @@ struct FeatureChoicesTests {
         #expect(!profile.features.hydration)
     }
 }
+
+@Test func runMapChoiceDecodesLegacyPreferencesAndPersistsPrivacyChoice() throws {
+    var features = try JSONDecoder().decode(FeatureChoices.self, from: Data("""
+    {"journal":false,"water":false,"coffee":false,"checkIn":false,"trainingPlans":true,"breathe":false}
+    """.utf8))
+    #expect(features.runMaps)
+    features.runMaps = false
+    let restored = try JSONDecoder().decode(FeatureChoices.self, from: JSONEncoder().encode(features))
+    #expect(!restored.runMaps)
+    #expect(!restored.journal && !restored.hydration && !restored.breathe)
+}

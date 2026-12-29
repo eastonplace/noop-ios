@@ -55,13 +55,38 @@ final class RunScreenTests: XCTestCase {
         XCTAssertTrue(initial.contains("41:12"), initial)
         XCTAssertFalse(initial.lowercased().contains("nan"))
         capture("run-detail", app)
+        let mile = element("workout.run.split.2", app)
+        XCTAssertTrue(mile.isHittable)
+        XCTAssertGreaterThanOrEqual(mile.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(mile.frame.width, 44)
+        mile.tap()
+        XCTAssertTrue(mile.isSelected)
+        XCTAssertTrue(element("workout.split.selection", app).label.contains("Mile 3"))
+        XCTAssertTrue(route.isHittable)
+        capture("run-split-selected", app)
         route.tap()
         element("workout.route.fit", app).tap()
         let done = element("workout.route.close", app)
         capture("run-map", app)
         done.tap()
         XCTAssertTrue(route.waitForExistence(timeout: 8))
-        if !strip.isHittable { app.swipeUp() }
+        XCTAssertTrue(mile.isSelected)
+        mile.tap()
+        XCTAssertFalse(mile.isSelected)
+        XCTAssertFalse(app.staticTexts["workout.split.selection"].exists)
+        let last = element("workout.run.split.4", app)
+        XCTAssertTrue(last.label.contains("0.28"), last.label)
+        XCTAssertTrue(last.isHittable)
+        capture("run-splits", app)
+        // The zone legend is a lazy grid. Bring the whole control on screen
+        // before a coordinate gesture, including the 44 pt buttons below it.
+        if !strip.isHittable || strip.frame.maxY > app.frame.maxY - 100 {
+            let from = app.coordinate(withNormalizedOffset: .init(dx: 0.48, dy: 0.75))
+            from.press(forDuration: 0.08, thenDragTo: from.withOffset(.init(dx: 0, dy: -320)),
+                       withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        XCTAssertTrue(strip.isHittable)
+        XCTAssertTrue(element("workout.zones.3", app).isHittable)
         let frame = strip.frame
         XCTAssertGreaterThanOrEqual(frame.height, 44)
         let third = strip.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.5))
@@ -87,11 +112,9 @@ final class RunScreenTests: XCTestCase {
         third.press(forDuration: 0.05, thenDragTo: third.withOffset(.init(dx: 0, dy: -142)))
         XCTAssertLessThan(strip.frame.minY, frame.minY - 20)
         XCTAssertEqual(strip.value as? String, initial)
-        let last = element("workout.run.split.4", app)
-        XCTAssertTrue(last.label.contains("0.28"), last.label)
-        if !last.isHittable { app.swipeUp() }
-        capture("run-splits", app)
-        _ = element("workout.route.export", app)
+        let export = element("workout.route.export", app)
+        if !export.isHittable { app.swipeUp() }
+        XCTAssertTrue(export.isHittable)
     }
 
     @MainActor func testRecorderPauseResumeLapFinishAndReopen() {

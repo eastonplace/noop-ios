@@ -81,7 +81,7 @@ private struct ChangeSummary: View {
     @ViewBuilder private func changeRow(_ change: TrendReview.Change) -> some View {
         let field = change.id
         let open = expanded == field
-        let tint = field.color(for: change.now.mean)
+        let tint = open ? field.color(for: change.now.mean) : Palette.ink
         if field != review.changes.first?.id { Hairline() }
         Button {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
@@ -108,7 +108,7 @@ private struct ChangeSummary: View {
         let title: String = field == .sleep ? "Sleep score" : field.label
         return HStack(spacing: 10) {
             if !type.isAccessibilitySize {
-                MeasureMark(metric: field).foregroundStyle(tint).frame(width: 21)
+                MeasureMark(metric: field).foregroundStyle(open ? tint : Palette.soft).frame(width: 21)
             }
             FlexibleRow(spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -116,7 +116,7 @@ private struct ChangeSummary: View {
                     Text(comparison(change)).captionLabel().monospacedDigit()
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if type <= .large {
-                    Sparkline(series: change.now, color: tint, height: 25, span: review.current)
+                    Sparkline(series: change.now, color: open ? tint : Palette.soft, height: 25, span: review.current)
                         .frame(width: 66).accessibilityHidden(true)
                 }
                 Text(delta(change)).font(.subheadline.weight(.medium)).monospacedDigit()
@@ -192,7 +192,7 @@ private struct RelatedPatterns: View {
     private func bar(_ title: String, value: Double, count: Int, highlight: Bool, group: PairedTrend.Split) -> some View {
         let maximum = metric.unit == "%" ? 100 : max(abs(group.belowMean), abs(group.upperMean), 0.01)
         let fraction = min(1, abs(value) / maximum)
-        let color = highlight ? metric.color(for: value) : Palette.soft.opacity(0.65)
+        let color = highlight ? Palette.ink : NOOPInk.comparison
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 7) {
                 if type.isAccessibilitySize {
