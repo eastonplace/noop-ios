@@ -83,7 +83,9 @@ struct GlanceFace: View {
                         if small { smallToday }
                         else {
                             GeometryReader { proxy in
-                                today(in: proxy.size)
+                                if family == .systemMedium, kind == .today, let data {
+                                    recoveryOverview(data, size: proxy.size)
+                                } else { today(in: proxy.size) }
                             }
                         }
                     case _ where state == .setup:
@@ -145,6 +147,95 @@ struct GlanceFace: View {
         #else
         label()
         #endif
+    }
+
+    private func recoveryOverview(_ sample: Glance, size: CGSize) -> some View {
+        let width = min(size.width * 0.34, size.height * 0.77)
+        let score = RecoveryBand.percent(sample.recovery).map(Double.init)
+        let color = mode == .fullColor ? Tint.recovery(score) : Tint.ink
+        let sessions = privateVitals ? [] : (sample.sessions ?? [])
+        return HStack(spacing: size.width * 0.065) {
+            route("trends/recovery", available: score != nil) {
+                VStack(spacing: 0) {
+                    ScoreDial(metric: .recovery, value: score, units: units, size: width,
+                              color: color, recoveryLabel: true)
+                    Spacer(minLength: 1)
+                    if !privateVitals {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("HRV").font(.caption.weight(.medium))
+                            Text(units.value(sample.hrv, .hrv)).font(.body.weight(.medium))
+                            if sample.hrv != nil { Text("ms").font(.caption).foregroundStyle(Tint.muted) }
+                        }
+                    } else {
+                        Text(date, format: .dateTime.month(.abbreviated).day()).font(.caption)
+                    }
+                }
+                .frame(width: width)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Recovery \(units.value(score, .recovery)), \(!privateVitals ? "HRV " + units.value(sample.hrv, .hrv, units: true) : "")")
+            }
+            VStack(spacing: 0) {
+                route("sleep", available: sample.sleep != nil) {
+                    scoreRow(.sleep, sample.sleep, detail: privateVitals ? nil : sample.sleepMinutes.map { Language.duration(minutes: $0) },
+                             fraction: sample.sleep.map { $0 / 100 })
+                }
+                route("trends/strain", available: sample.strain != nil) {
+                    let target = sample.target.flatMap { $0 > 0 ? $0 : nil }
+                    scoreRow(.strain, sample.strain, detail: target.map { (size.width < 290 ? "Goal " : "Target ") + units.value($0, .strain) },
+                             fraction: target.flatMap { goal in sample.strain.map { $0 / goal } })
+                }
+                ForEach(sessions.prefix(2)) { item in
+                    route("workout/\(item.id.uuidString)") {
+                        HStack(spacing: 6) {
+                            SportArtwork(sport: item.strength ? "Strength" : item.title, dimension: min(22, size.height * 0.16), routine: item.title)
+                            Text(item.title).font(.caption.weight(.medium)).truncationMode(.tail)
+                            Spacer(minLength: 1)
+                            Text("\(item.minutes) min").font(.caption).foregroundStyle(Tint.muted).layoutPriority(1)
+                        }
+                        .frame(height: size.height * 0.195).contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                if sessions.count < 2 {
+                    HStack(spacing: 5) {
+                        if sample.recovery == nil && sample.sleep == nil { Text("Sleep pending") }
+                        else {
+                            Image(systemName: "arrow.clockwise").accessibilityLabel("Updated")
+                            Text(sample.updated, style: .time)
+                        }
+                        Spacer(minLength: 1)
+                        if let level = sample.bandLevel(at: date) {
+                            ChargeLevel(level: level).frame(width: 16, height: 8)
+                            Text("\(level)%")
+                        }
+                    }.font(.caption2).foregroundStyle(Tint.muted).frame(height: size.height * 0.195)
+                }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private func scoreRow(_ key: Measure, _ value: Double?, detail: String?, fraction: Double?) -> some View {
+        let sleep = key == .sleep
+        let color = sleep || mode != .fullColor ? Tint.ink : Color(red: 0, green: 0.62, blue: 1)
+        return VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: sleep ? "moon.fill" : "bolt.fill").font(.caption2).foregroundStyle(color)
+                Text(key.label).font(.footnote.weight(.medium)).layoutPriority(1)
+                if let detail {
+                    Text(detail).font(.system(size: 11)).foregroundStyle(Tint.muted)
+                        .minimumScaleFactor(0.8).allowsTightening(true)
+                }
+                Spacer(minLength: 0)
+                Text(units.value(value, key)).font(.title2).monospacedDigit().layoutPriority(1)
+            }
+            GeometryReader { box in
+                Capsule().fill(.white.opacity(0.16))
+                if let fraction {
+                    Capsule().fill(color).frame(width: box.size.width * min(1, max(0, fraction))).widgetAccentable()
+                }
+            }.frame(height: 3.4)
+        }.frame(maxHeight: .infinity).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
 
     private func today(in size: CGSize) -> some View {

@@ -4,6 +4,11 @@ NOOP is an independent iPhone project for a WHOOP strap you own. It calculates f
 estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
 products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
+## 3.5.0
+
+The medium Today widget centers Recovery, shows Sleep and progress toward the daily Strain target,
+and includes HRV, sleep duration and the two latest workouts today when widget vitals are enabled.
+
 ## 3.4.0
 
 Build 264.

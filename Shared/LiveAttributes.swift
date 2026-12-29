@@ -57,6 +57,15 @@ struct Glance: Codable, Equatable, Sendable {
     var coach: WidgetAdvice?
     var clockDisplay: ClockDisplay?
     var batteryAt: Date?
+    var sleepMinutes: Double?
+    var sessions: [Session]?
+
+    struct Session: Identifiable, Codable, Equatable, Sendable {
+        let id: UUID
+        let title: String
+        let strength: Bool
+        let minutes: Int
+    }
 
     func bandLevel(at time: Date) -> Int? {
         BandBattery.reading(battery, measured: batteryAt, at: time)

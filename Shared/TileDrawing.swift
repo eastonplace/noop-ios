@@ -65,6 +65,7 @@ struct ScoreDial: View {
     let size: CGFloat
     let color: Color
     var compactLabel = false
+    var recoveryLabel = false
 
     var body: some View {
         let strain = metric == .strain
@@ -84,9 +85,14 @@ struct ScoreDial: View {
             }.rotationEffect(.degrees(-90))
             VStack(spacing: 0) {
                 Text(units.value(value, metric))
-                    .font(.system(size: size * (strain && !units.strain100 ? 0.26 : 0.31)))
+                    .font(.system(size: size * (recoveryLabel ? 0.37 : strain && !units.strain100 ? 0.26 : 0.31)))
                     .monospacedDigit()
-                if compactLabel {
+                if recoveryLabel {
+                    HStack(spacing: 3) {
+                        Image(systemName: "heart.fill").foregroundStyle(color).font(.system(size: size * 0.08))
+                        Text(metric.label).font(.system(size: size * 0.106, weight: .medium))
+                    }
+                } else if compactLabel {
                     Text(metric.label).font(.system(size: size * 0.155, weight: .medium))
                 }
             }

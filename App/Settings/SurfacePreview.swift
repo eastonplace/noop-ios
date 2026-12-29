@@ -23,7 +23,11 @@ enum SurfaceExample {
                                 expiresAt: date.addingTimeInterval(7200))
         return Glance(day: day, updated: date, recovery: 84, strain: 12.6, sleep: 92, target: 14.8,
                       stress: 1.2, bpm: 62, measured: date, battery: 78, highScale: highScale, hrv: 72, resting: 51,
-                      trace: pulse, history: history, sync: date, coach: note, clockDisplay: display, batteryAt: date)
+                      trace: pulse, history: history, sync: date, coach: note, clockDisplay: display, batteryAt: date,
+                      sleepMinutes: 513, sessions: [
+                        .init(id: UUID(), title: "Upper body", strength: true, minutes: 42),
+                        .init(id: UUID(), title: "Pickleball", strength: false, minutes: 30)
+                      ])
     }
 
     static func activity(_ kind: SessionKind, at date: Date, details: Bool,

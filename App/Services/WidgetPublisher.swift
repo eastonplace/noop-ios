@@ -91,6 +91,8 @@ final class WidgetPublisher {
         let trace = visible ? Self.trace(data.pulse.series, wrist: wrist.heart.last, now: now) : []
         let direct = visible && trace.last == wrist.heart.last ? trace.last : nil
         let level = wrist.bandLevel(at: now)
+        let sessions = data.page.sessions.filter { $0.end <= now && $0.end > $0.start }
+            .sorted { $0.end > $1.end }.prefix(2)
         let current = Glance(day: data.page.key, updated: now, recovery: summary?.recovery,
                              strain: summary?.read(.strain), sleep: summary?.sleepScore,
                              target: summary?.metrics["target"], stress: summary?.read(.stress),
@@ -101,7 +103,15 @@ final class WidgetPublisher {
                              trace: visible ? trace : nil,
                              history: visible ? data.series[.stress]?.points.suffix(14).map { $0 } : nil,
                              sync: wrist.syncAt, clockDisplay: display == .system ? nil : display,
-                             batteryAt: level == nil ? nil : wrist.batteryAt)
+                             batteryAt: level == nil ? nil : wrist.batteryAt,
+                             sleepMinutes: visible ? summary?.read(.sleepMinutes) : nil,
+                             sessions: visible ? sessions.map { record in
+                                 let elapsed = record.end.timeIntervalSince(record.start)
+                                 let seconds = record.duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? elapsed
+                                 return Glance.Session(id: record.id, title: String(record.sport.prefix(48)),
+                                                       strength: record.origin == "lifting",
+                                                       minutes: max(1, Int((min(seconds, 604800) / 60).rounded())))
+                             } : nil)
         // A → B → A while B awaits the store must leave A on screen.
         if let last, current.canCoalesce(with: last, clock: clock) { cancelWrite(); return }
         if let pending, current.canCoalesce(with: pending.value, clock: clock) { return }
@@ -167,6 +177,7 @@ extension Glance {
         if point != old.pulse(at: old.updated) || (point != nil && trace != old.trace) ||
             (trace == nil) != (old.trace == nil) { changes.insert(.pulse) }
         if !changes.isEmpty || recovery != old.recovery || sleep != old.sleep || target != old.target ||
+            sessions != old.sessions || sleepMinutes != old.sleepMinutes ||
             hrv != old.hrv || resting != old.resting || battery != old.battery ||
             batteryAt != old.batteryAt || sync != old.sync { changes.insert(.today) }
         // A precomputed entry can switch to the fallback when morning advice expires.
@@ -181,6 +192,7 @@ extension Glance {
     /// Adjacent pulse readings alone must never spend the refresh budget.
     fileprivate func canCoalesce(with old: Self, clock: DayClock) -> Bool {
         (0..<300).contains(updated.timeIntervalSince(old.updated)) && day == old.day
+            && sessions == old.sessions && sleepMinutes == old.sleepMinutes
             && recovery == old.recovery && sleep == old.sleep && strain == old.strain
             && target == old.target && stress == old.stress && highScale == old.highScale
             && clockDisplay == old.clockDisplay && battery == old.battery && sync == old.sync && history == old.history

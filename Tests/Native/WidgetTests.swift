@@ -14,6 +14,17 @@ struct WidgetTests {
     private let original = WidgetCache.Scope(owner: "a", generation: 5, vitals: true, coach: true)
     private let restricted = WidgetCache.Scope(owner: "a", generation: 5, vitals: false, coach: false)
 
+    @Test func sessionAndSleepChangesRefreshToday() throws {
+        var value = scores
+        value.sessions = [.init(id: UUID(), title: "Running", strength: false, minutes: 30)]
+        #expect(value.changedKinds(since: scores) == [.today])
+        var edited = value
+        edited.sleepMinutes = 495
+        #expect(edited.changedKinds(since: value) == [.today])
+        let encoded = try PropertyListEncoder().encode(edited)
+        #expect(try PropertyListDecoder().decode(Glance.self, from: encoded) == edited)
+    }
+
     private var scores: Glance {
         Glance(day: DayClock().key(now), updated: now, recovery: 84, strain: 12.6, sleep: 92,
                target: 14.8, stress: 1.2, bpm: nil, measured: nil, battery: 78, highScale: false)

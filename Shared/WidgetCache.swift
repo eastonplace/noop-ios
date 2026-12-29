@@ -72,6 +72,6 @@ struct WidgetCache {
 
 private extension Glance {
     var includesVitals: Bool {
-        trace != nil || history != nil || bpm != nil || measured != nil || hrv != nil || resting != nil
+        sessions != nil || sleepMinutes != nil || trace != nil || history != nil || bpm != nil || measured != nil || hrv != nil || resting != nil
     }
 }
