@@ -15,6 +15,7 @@ private enum Setting: String, CaseIterable {
     case live = "Live Activities"
     case alarms = "Wake alarms"
     case shortcuts = "Siri & Shortcuts"
+    case features = "Features"
     case today = "Customize Today"
     case health = "Apple Health"
     case strava = "Strava"
@@ -31,6 +32,7 @@ private enum Setting: String, CaseIterable {
         case .live: "widgets heart rate workout lock screen cues broadcast"
         case .alarms: "sleep smart"
         case .shortcuts: "voice actions automation sync strap buzz journal moment Coach export readings route GPX FIT noop_sync.txt"
+        case .features: "optional training plans coach journal water hydration caffeine drinks coffee mood check in breathe breathing guided"
         case .today: "tiles recovery order steps stress"
         case .health: "permissions HealthKit routes GPS"
         case .strava: "connect sharing auto post upload run running treadmill heart rate GPS routes FIT privacy client ID secret authorize"
@@ -104,7 +106,11 @@ struct SettingsView: View {
                     }
                 }
             }
-            group("Daily use", [.today, .alarms, .notifications, .live], visible) {
+            group("Daily use", [.today, .features, .alarms, .notifications, .live], visible) {
+                if visible.contains(.features) {
+                    NavigationLink { FeatureSettings().plainBackButton() } label: { Text(Setting.features.rawValue) }
+                        .accessibilityIdentifier("settings.features")
+                }
                 if visible.contains(.today) {
                     NavigationLink { CustomizeView().plainBackButton() } label: { Text(Setting.today.rawValue) }
                         .accessibilityIdentifier("settings.today")
@@ -372,7 +378,7 @@ struct CustomizeView: View {
         let available = Self.available.filter { !shown.contains($0) }
         SettingsList {
             if shown.isEmpty {
-                Text("Choose a metric below to show it on Today. The first two readings sit below your scores.")
+                Text("Choose a metric below to show it on Today. The first two readings appear above heart rate.")
                     .font(.subheadline).foregroundStyle(Palette.soft)
             } else {
                 VStack(alignment: .leading, spacing: 15) {
@@ -384,7 +390,7 @@ struct CustomizeView: View {
                         }
                         TopReadings(data: data, preview: true)
                     }
-                    Text("The first two readings sit below your scores. Drag to change their order.")
+                    Text("The first two readings appear above heart rate. Drag to change their order.")
                         .font(.footnote).foregroundStyle(Palette.soft)
                 }
                 .padding(.vertical, 8)
@@ -429,7 +435,6 @@ struct CustomizeView: View {
                 }
             }
             Section {
-                Toggle("Quick access to Coach", isOn: $prefs.value.showCoach)
                 Button("Restore default order") { prefs.value.tiles = Personalization.defaultTiles }
             }
         }.navigationTitle("Customize Today").environment(\.editMode, .constant(.active))

@@ -82,8 +82,11 @@ struct MetricDetails: View {
                 }
                 explanation
                 if metric != .heartRate {
-                    Button("Explore in Trends") { hub.open(.trends(metric)) }
-                        .buttonStyle(PrimaryStyle())
+                    if hub.tab != .trends || hub.trend != metric {
+                        Button("Explore in Trends") { hub.open(.trends(metric)) }
+                            .buttonStyle(PrimaryStyle())
+                    }
+                    if hub.source != nil { SignalExplorerLink().sectionRule(8) }
                 }
             }.padding(20)
         }.customScroll().navigationTitle(title)
@@ -216,9 +219,11 @@ struct StressChart: View {
                            date.formatted(Date.FormatStyle(date: spoken ? .abbreviated : .omitted,
                                                           time: .shortened, timeZone: zone).showingTime(in: locale))
                        }, maxGap: 900, selection: $cursor)
-            Button { hub.panel = .breathe } label: {
-                HStack { Text("Breathe"); Spacer(); Chev() }
-                    .frame(minHeight: 44).contentShape(Rectangle())
+            if hub.preferences.value.features.breathe {
+                Button { hub.panel = .breathe } label: {
+                    HStack { Text("Breathe"); Spacer(); Chev() }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
             }
         }.sectionRule().accessibilityIdentifier("stress.hourly")
     }

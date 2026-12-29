@@ -70,12 +70,14 @@ enum TrainDestination: Hashable {
         private let hostDate: Date?
         private let onDateChange: (@MainActor (Date) -> Void)?
 
+        private let showPlans: Bool
         private let onCoach: (@MainActor () -> Void)?
         private let onBreathe: (@MainActor () -> Void)?
         private let onChooseDate: (@MainActor () -> Void)?
         private let onRefresh: (@MainActor () async -> Void)?
         public init(
             model: TrainingModel, date: Date? = nil, onDateChange: (@MainActor (Date) -> Void)? = nil,
+            showPlans: Bool = true,
             onCoach: (@MainActor () -> Void)? = nil, onBreathe: (@MainActor () -> Void)? = nil,
             onChooseDate: (@MainActor () -> Void)? = nil, onRefresh: (@MainActor () async -> Void)? = nil,
             openDay: Binding<Date?> = .constant(nil),
@@ -87,6 +89,7 @@ enum TrainDestination: Hashable {
             self.onDateChange = onDateChange
             _day = State(initialValue: openDay.wrappedValue ?? date ?? .now)
             _openDay = openDay
+            self.showPlans = showPlans
             self.onCoach = onCoach
             self.onBreathe = onBreathe
             self.onChooseDate = onChooseDate
@@ -113,7 +116,7 @@ enum TrainDestination: Hashable {
                             LazyVStack(alignment: .leading, spacing: 14) {
                                 VStack(alignment: .leading, spacing: 0) {
                                     header
-                                    TrainingWeek(model: model, selection: dateBinding)
+                                    TrainingWeek(model: model, selection: dateBinding, showPlans: showPlans)
                                 }
                                 if model.interrupted != nil, !model.isActive {
                                     HStack {
@@ -132,12 +135,13 @@ enum TrainDestination: Hashable {
                                 let interval = calendar.dateInterval(of: .day, for: day)
                                 let training = model.index.workouts(
                                     from: interval?.start ?? day, before: interval?.end ?? day)
-                                daySection(plans: model.plans(on: day, calendar: calendar), summaries: training)
-                                if !model.isActive {
+                                daySection(plans: showPlans ? model.plans(on: day, calendar: calendar) : [], summaries: training)
+                                if showPlans && !model.isActive {
+                                    let enrolled = model.hasUpcomingBlock(in: calendar)
                                     NavigationLink(value: TrainDestination.builder) {
                                         HStack(spacing: 12) {
-                                            Image(systemName: "calendar.badge.plus").foregroundStyle(Ink.zones[1])
-                                            Text("Build a training plan").font(.body.weight(.medium))
+                                            Image(systemName: enrolled ? "calendar" : "calendar.badge.plus").foregroundStyle(Ink.zones[1])
+                                            Text(enrolled ? "Manage training plan" : "Build a training plan").font(.body.weight(.medium))
                                             Spacer()
                                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(Ink.secondary)
                                         }.frame(minHeight: 44).contentShape(.rect)
@@ -162,7 +166,7 @@ enum TrainDestination: Hashable {
                 .accessibilityHidden(model.isPresented)
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: TrainDestination.self) { destination in
-                    destination.view(model: model, calendar: calendar, day: day).plainBackButton()
+                    destination.view(model: model, calendar: calendar, day: day, showPlans: showPlans).plainBackButton()
                         .accessibilityHidden(model.isPresented)
                 }
                 .trainingCanvas()
@@ -277,11 +281,11 @@ enum TrainDestination: Hashable {
                                 .contentShape(Rectangle())
                         }.accessibilityLabel("Coach").accessibilityIdentifier("train.coach")
                     }
-                    Button {
-                        path.append(.schedule(day))
-                    } label: {
-                        Image(systemName: "calendar").frame(width: 44, height: 44).contentShape(Rectangle())
-                    }.accessibilityLabel("Schedule").accessibilityIdentifier("train.schedule")
+                    if showPlans {
+                        Button { path.append(.schedule(day)) } label: {
+                            Image(systemName: "calendar").frame(width: 44, height: 44).contentShape(Rectangle())
+                        }.accessibilityLabel("Schedule").accessibilityIdentifier("train.schedule")
+                    }
                     NOOPMenu("Training actions") {
                         NOOPOption("Add past workout") { path.append(.manual) }
                         NOOPOption("Create routine") { path.append(.newRoutine) }
@@ -329,16 +333,18 @@ enum TrainDestination: Hashable {
                 HStack(spacing: 8) {
                     Text(title).font(.title3.weight(.medium)).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
-                    Button { path.append(.plan(day)) } label: {
-                        Label("Plan", systemImage: "plus")
-                            .font(.subheadline.weight(.medium))
-                            .frame(minHeight: 44).contentShape(.rect)
+                    if showPlans {
+                        Button { path.append(.plan(day)) } label: {
+                            Label("Plan", systemImage: "plus")
+                                .font(.subheadline.weight(.medium))
+                                .frame(minHeight: 44).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .layoutPriority(1)
+                        .accessibilityHint("Schedule a workout on the selected day")
+                        .accessibilityIdentifier("train.plan")
+                        .disabled(model.isActive || model.busy)
                     }
-                    .buttonStyle(.plain)
-                    .layoutPriority(1)
-                    .accessibilityHint("Schedule a workout on the selected day")
-                    .accessibilityIdentifier("train.plan")
-                    .disabled(model.isActive || model.busy)
                 }
                 TrainingSection {
                     ForEach(summaries) { summary in HistoryButton(model: model, summary: summary) }
@@ -349,7 +355,7 @@ enum TrainDestination: Hashable {
                         }
                     }
                     if plans.isEmpty && summaries.isEmpty {
-                        Text(today && model.isActive ? "No other workouts scheduled" : "No workouts scheduled")
+                        Text(showPlans ? (today && model.isActive ? "No other workouts scheduled" : "No workouts scheduled") : "No workouts logged")
                             .font(.subheadline).foregroundStyle(Ink.secondary)
                     }
                 }
@@ -377,9 +383,11 @@ enum TrainDestination: Hashable {
                             RoutineLine(routine: routine)
                         }.buttonStyle(.plain)
                         .contextMenu {
-                            Button("Schedule for " + day.formatted(.dateTime.month(.abbreviated).day()),
-                                   systemImage: "calendar.badge.plus") { path.append(.plan(day, routine.id)) }
-                                .disabled(model.isActive || model.busy)
+                            if showPlans {
+                                Button("Schedule for " + day.formatted(.dateTime.month(.abbreviated).day()),
+                                       systemImage: "calendar.badge.plus") { path.append(.plan(day, routine.id)) }
+                                    .disabled(model.isActive || model.busy)
+                            }
                         }
                     }
                     if model.index.routines.isEmpty {
@@ -395,7 +403,6 @@ enum TrainDestination: Hashable {
                 Divider()
                 TrainingLink("Library", .library)
                 TrainingLink("Progress", .progress)
-                TrainingLink("Plates", .plates)
             }
         }
 
@@ -414,13 +421,13 @@ enum TrainDestination: Hashable {
 
     extension TrainDestination {
         @MainActor @ViewBuilder
-        func view(model: TrainingModel, calendar: Calendar, day: Date) -> some View {
+        func view(model: TrainingModel, calendar: Calendar, day: Date, showPlans: Bool) -> some View {
             switch self {
             case .builder: WeekBuilder(model: model, start: max(day, Date()))
-            case .lift: LiftHome(model: model, day: day)
+            case .lift: LiftHome(model: model, day: day, showPlans: showPlans)
             case .importRoutines: ImportPlansView(model: model)
             case .newRoutine: RoutineComposer(model: model, draft: Routine(name: "", items: []))
-            case .routine(let id): RoutineDetail(model: model, id: id)
+            case .routine(let id): RoutineDetail(model: model, id: id, showPlans: showPlans)
             case .library: ExerciseLibrary(model: model, select: nil)
             case .progress: TrainingProgress(model: model)
             case .schedule(let selected): TrainingCalendar(model: model, day: selected)
@@ -471,6 +478,7 @@ enum TrainDestination: Hashable {
     struct TrainingWeek: View {
         let model: TrainingModel
         @Binding var selection: Date
+        var showPlans = true
         @Environment(\.calendar) private var calendar
         @ScaledMetric(relativeTo: .subheadline) private var dayDiameter: CGFloat = 30
 
@@ -480,12 +488,10 @@ enum TrainDestination: Hashable {
             let current = calendar.isDate(selection, equalTo: Date(), toGranularity: .weekOfYear)
             let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start
             let records = model.index.workouts(from: start, before: end)
-            let planned: [Date] = model.pendingPlans.compactMap { plan -> Date? in
-                let date = plan.scheduledDate(in: calendar)
-                return date >= start && date < end ? date : nil
-            }
+            let balance = WeekBalance(start: start, records: records, plans: showPlans ? model.index.plans : [],
+                                      active: model.session?.planID, calendar: calendar)
             let week = current ? "This week" : start.formatted(.dateTime.month(.abbreviated).day())
-            let totals = summary(records)
+            let totals = summary(balance)
             VStack(spacing: 5) {
                 HStack(spacing: 0) {
                     Button { selection = Date() } label: {
@@ -512,35 +518,24 @@ enum TrainDestination: Hashable {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(0..<7, id: \.self) { n in
                         if let date = calendar.date(byAdding: .day, value: n, to: start) {
-                            let completed = records.lazy.filter {
-                                calendar.isDate($0.start, inSameDayAs: date)
-                            }.count
-                            let pending = planned.contains { calendar.isDate($0, inSameDayAs: date) }
-                            dayButton(date, completed: completed, planned: pending)
+                            dayButton(date, day: balance.days[date] ?? WeekBalance.Day())
                         }
                     }
                 }
                 .padding(.horizontal, -10)
+                WeeklyBreakdown(balance: balance, units: model.units).id(start)
             }
         }
 
-        private func summary(_ records: ArraySlice<TrainingSummary>) -> String {
-            guard !records.isEmpty else { return "" }
+        private func summary(_ balance: WeekBalance) -> String {
+            guard balance.workouts > 0 else { return "" }
             let units = model.units
-            var parts = [records.count == 1 ? "1 workout" : "\(records.count) workouts"]
-            var meters = 0.0, kilograms = 0.0, seconds = 0.0
-            for record in records {
-                meters += record.meters
-                kilograms += record.volumeKg
-                seconds += record.seconds
-            }
-            let weight = units.weight(kilograms)
+            var parts = [balance.workouts == 1 ? "1 workout" : "\(balance.workouts) workouts"]
+            let meters = balance.meters
+            let weight = units.weight(balance.volumeKg)
             if meters.isFinite, meters >= 10 { parts.append(units.distance(meters) + " " + units.distanceUnit) }
             if weight.isFinite, weight >= 0.5 {
                 parts.append(weight.formatted(.number.precision(.fractionLength(0))) + " " + units.weightUnit + " lifted")
-            }
-            if parts.count == 1, seconds.isFinite, seconds > 0 {
-                parts.append(seconds < 60 ? "<1 min" : Language.duration(minutes: seconds / 60))
             }
             return parts.joined(separator: " · ")
         }
@@ -557,7 +552,7 @@ enum TrainDestination: Hashable {
             .foregroundStyle(Ink.secondary)
         }
 
-        private func dayButton(_ date: Date, completed: Int, planned: Bool) -> some View {
+        private func dayButton(_ date: Date, day: WeekBalance.Day) -> some View {
             let selected = calendar.isDate(date, inSameDayAs: selection)
             return Button {
                 selection = date
@@ -574,14 +569,16 @@ enum TrainDestination: Hashable {
                         }
 
                     HStack(spacing: 4) {
-                        if completed > 0 { Circle().fill(Ink.accent).frame(width: 6, height: 6) }
-                        if planned { Circle().strokeBorder(Ink.secondary, lineWidth: 1.25).frame(width: 6, height: 6) }
+                        ForEach(WeekBalance.Kind.allCases.filter { day.logged.contains($0) }, id: \.self) { kind in
+                            Circle().fill(kind.tint).frame(width: 6, height: 6)
+                        }
+                        if day.pending { Circle().strokeBorder(Ink.secondary, lineWidth: 1.25).frame(width: 6, height: 6) }
                     }.frame(height: 6).accessibilityHidden(true)
                 }.frame(maxWidth: .infinity).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).month().day()))
-            .accessibilityValue("\(completed) completed\(planned ? ", planned" : "")")
+            .accessibilityValue("\(day.count) completed\(day.pending ? ", planned" : "")")
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
     }

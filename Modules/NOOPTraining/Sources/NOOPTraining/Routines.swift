@@ -19,6 +19,7 @@ struct QuickLiftRequest: Identifiable {
     struct LiftHome: View {
         var model: TrainingModel
         let day: Date
+        let showPlans: Bool
         @State private var request: QuickLiftRequest?
         var body: some View {
             ScrollView {
@@ -53,7 +54,8 @@ struct QuickLiftRequest: Identifiable {
                         TrainingLink("Import routines", .importRoutines).disabled(model.isActive)
                         TrainingLink("Exercise library", .library)
                         TrainingLink("Progress", .progress)
-                        TrainingLink("Schedule", .schedule(day))
+                        TrainingLink("Plates", .plates)
+                        if showPlans { TrainingLink("Schedule", .schedule(day)) }
                     }
                 }.padding(16)
             }
@@ -126,6 +128,7 @@ struct QuickLiftRequest: Identifiable {
     struct RoutineDetail: View {
         let model: TrainingModel
         let id: UUID
+        let showPlans: Bool
         @State private var remove = false
         @State private var scheduling = false
         @State private var editingRoutine = false
@@ -133,7 +136,7 @@ struct QuickLiftRequest: Identifiable {
         var body: some View {
             if let routine = model.index.routines.first(where: { $0.id == id }) {
                 // Only the agenda can disambiguate two bookings for this routine today.
-                let matches = model.plans(on: .now, calendar: .current).filter { $0.routineID == id }
+                let matches = showPlans ? model.plans(on: .now, calendar: .current).filter { $0.routineID == id } : []
                 let launch = TrainingLaunch(sport: "Strength", gps: false, routine: routine,
                                             plan: matches.count == 1 ? matches.first : nil)
                 ScrollView {
@@ -178,7 +181,7 @@ struct QuickLiftRequest: Identifiable {
                     ToolbarItem(placement: .topBarTrailing) {
                         NOOPMenu("Routine options") {
                             NOOPOption("Edit") { editingRoutine = true }
-                            NOOPOption("Schedule") { scheduling = true }
+                            if showPlans { NOOPOption("Schedule") { scheduling = true } }
                             NOOPOption("Duplicate") {
                                 guard !model.isActive, !model.busy,
                                       var copy = model.index.routines.first(where: { $0.id == id }) else { return }

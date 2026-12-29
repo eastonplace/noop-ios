@@ -69,6 +69,13 @@ struct AppContent: View {
                         }
                         hub.refreshSurfaces()
                     }
+                    .onChange(of: hub.preferences.value.features, initial: true) { _, features in
+                        if !features.includes(hub.trend) { hub.trend = .recovery }
+                        if !hub.launch.quiet {
+                            UIApplication.shared.shortcutItems = IconAction.allCases
+                                .filter { hub.preferences.value.allows($0.route) }.map(\.item)
+                        }
+                    }
                     .onChange(of: hub.preferences.value.showCoach) { _, _ in hub.refreshSurfaces() }
                     .onChange(of: hub.live.systemEnabled) { _, _ in hub.refreshSurfaces() }
                     .onChange(of: hub.preferences.clockDisplay) { _, _ in hub.refreshSurfaces() }
@@ -108,13 +115,14 @@ struct AppContent: View {
         case .coach:
             CoachView(session: source, date: hub.dashboard.day, training: hub.training, clock: hub.clock,
                       initialQuestion: { CoachShortcutDraft.consume(in: source) },
-                      onPrivacyChange: { hub.live.invalidateCoach(); hub.refreshSurfaces() }) { route in
+                      onPrivacyChange: { hub.live.invalidateCoach(); hub.refreshSurfaces() },
+                      routeAvailable: { hub.preferences.value.allows($0) }) { route in
                 hub.panel = nil
                 hub.open(route)
             }
         case .journal:
             JournalView(session: source, date: hub.dashboard.day, clock: hub.clock, units: hub.units,
-                        compare: journalHealthComparison(hub.health, session: source), onEditing: { editing in
+                        features: hub.preferences.value.features, compare: journalHealthComparison(hub.health, session: source), onEditing: { editing in
                 if hub.source?.token == source.token, hub.panel == .journal { hub.journalEditing = editing }
             }) { _ in
                 Task { await hub.reload(); await hub.schedule() }
@@ -294,7 +302,9 @@ private struct TabContent: View {
         case .train:
             @Bindable var hub = hub
             TrainView(model: hub.training, date: hub.dashboard.day, onDateChange: { hub.select($0) },
-                      onCoach: { hub.panel = .coach }, onBreathe: { hub.panel = .breathe },
+                      showPlans: hub.preferences.value.features.trainingPlans,
+                      onCoach: hub.optionalAction(.coach),
+                      onBreathe: hub.optionalAction(.breathe),
                       onRefresh: {
                           guard hub.tab == .train, hub.panel == nil, !hub.training.isPresented else { return }
                           await hub.refresh()

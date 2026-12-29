@@ -1,4 +1,6 @@
 # Active work
+- [x] Build 263 local preview. Added feature choices, sleep and trend comparisons, daily context and a weekly training breakdown. Kept Fitness age and VO₂ max directly accessible with separate charts. Verified the unsigned Release build, 767 package tests, 148 native tests and all 65 UI journeys at `52508024`. Captured 23 simulator screenshots.
+- [x] Trends and interactive Insights review, build 262. Verified header actions, weekly comparison, recovery groups, and larger text in Simulator.
 - [x] NOOP 3.1 review build · Today, flexible training weeks, workout strain and Strava setup. Simulator and synthetic scoring checks only.
 
 - [x] Connect outdoor run recording, GPS preview, split pace and time in heart rate zones. Test pauses, interrupted recordings, incomplete data, old imports and the routes to and from saved activity details.

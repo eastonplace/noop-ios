@@ -199,3 +199,39 @@ struct BodyTests {
     #expect(abs((value?.peak ?? 0) - 18) < 0.15)
     await store.close()
 }
+
+struct RecoveryComparisonTests {
+    @Test func sleepUsesWakeDayAndIgnoresUnmeasuredNights() {
+        let rows = (-10...0).map { i -> InsightDay in
+            let d = day(i, recovery: i == -1 ? nil : (i < -5 ? 40 : 80))
+            var row = d.summary
+            row?.totalSleepMin = i == -10 ? nil : (i < -5 ? 390 : 480)
+            return InsightDay(id: d.id, date: d.date, summary: row, report: nil, night: nil, body: d.body)
+        }
+        let result = RecoveryComparison(data: snapshot(rows), factor: .sleep, days: 30, units: .init())
+        #expect(result.samples.count == 9)
+        #expect(result.cuts == [480])
+        let split = result.groups(at: 480)
+        #expect(split.below.count == 4 && split.below.mean == 40)
+        #expect(split.above.count == 5 && split.above.mean == 80)
+    }
+
+    @Test func strainUsesPriorCivilDayAndNeverBridgesGapsOrReset() {
+        let rows = [day(-5), day(-4, load: 0), day(-3, recovery: 58), day(-1, load: 10.5), day(0, recovery: 90)]
+        let data = snapshot(rows, reset: clock.shifted(end, by: -4))
+        let result = RecoveryComparison(data: data, factor: .strain, days: 30, units: .init(strain100: true))
+        #expect(result.samples.map(\.input) == [0, 50])
+        #expect(result.samples.map(\.recovery) == [58, 90])
+        #expect(result.groups(at: 50).above.mean == nil)
+        #expect(RecoveryComparison(data: data, factor: .strain, days: 1, units: .init()).samples.isEmpty)
+    }
+
+    @Test func splitKeepsTiesTogetherAndCentersOnMeasuredDays() {
+        let rows = [8.0, 8, 10, 10, 14, 14, 14, 15, 0].enumerated().map { day($0.offset - 8, load: $0.element) }
+        let result = RecoveryComparison(data: snapshot(rows), factor: .strain, days: 30, units: .init())
+        #expect(result.cuts == [10, 14, 15])
+        #expect(result.cuts[result.defaultIndex] == 14)
+        let flat = RecoveryComparison(data: snapshot([day(-1), day(0)]), factor: .strain, days: 30, units: .init())
+        #expect(flat.cuts.isEmpty)
+    }
+}

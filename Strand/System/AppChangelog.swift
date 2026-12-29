@@ -10,7 +10,7 @@ enum AppChangelog {
     /// MARKETING_VERSION) instead of a third hand-maintained copy that drifted; the literal is only the
     /// fallback outside an app bundle. Add the matching entry to `releases` when the version changes.
     static let currentVersion: String =
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.1.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.3.0"
 
     struct Release: Identifiable {
         let version: String
@@ -48,6 +48,19 @@ enum AppChangelog {
 
     /// Newest first. This fork's releases come first; add one for every version bump (see AGENTS.md).
     static let releases: [Release] = [
+        .fork("3.3.0", "Your week in detail", "December 2026", [
+            Feature("slider.horizontal.3", .accent, "Choose your features", "Turn on Journal, drinks or Breathe in Settings."),
+            Feature("moon.stars", .sleep, "Seven nights", "Compare bedtimes, wake times and sleep debt."),
+            Feature("sunrise", .sleep, "Plan tonight", "See how a different wake time shifts bedtime."),
+            Feature("chart.xyaxis.line", .hrv, "What changed", "Compare Trends with the preceding period."),
+            Feature("chart.bar", .hrv, "Today in context", "Check 14-day ranges and changes from your usual week."),
+            Feature("figure.run", .strain, "Weekly progress", "See lifts, cardio and running distance together."),
+        ]),
+        .fork("3.2.0", "Explore your week", "December 2026", [
+            Feature("bubble.left.and.text.bubble.right", .accent, "Simpler Trends", "Find Coach and sharing at the top of Trends."),
+            Feature("chart.bar", .strain, "Compare weekdays", "Tap a day to see what changed since last week."),
+            Feature("slider.horizontal.3", .sleep, "Recovery patterns", "Compare recovery by sleep or prior-day strain."),
+        ]),
         .fork("3.1.0", "Your training week", "December 2026", [
             Feature("circle.circle", .accent, "Today’s training", "See finished workouts first and what’s left to do."),
             Feature("calendar", .strain, "Build a plan", "Set lift and cardio time for each day of the week."),

@@ -17,6 +17,7 @@ private extension View {
 struct ConversationTurn: View {
     let message: Message
     let allowActions, saved: Bool
+    var showLink = true
     let read: (String) -> Void
     let route: (Destination) -> Void
     let review: (RoutineDraft) -> Void
@@ -56,7 +57,7 @@ struct ConversationTurn: View {
                     }
                     .font(.callout).tint(.white).padding(.vertical, 8)
                 }
-                if allowActions, let destination = message.body.destination {
+                if allowActions, showLink, let destination = message.body.destination {
                     Button(destination.title, systemImage: "arrow.up.right") { route(destination) }
                         .buttonStyle(.plain).font(.callout.weight(.medium)).frame(minHeight: 44)
                 }

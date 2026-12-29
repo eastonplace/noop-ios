@@ -516,6 +516,9 @@ struct WidgetTests {
         #expect(hub.dashboard.current && hub.panel == .measure(.heartRate))
         #expect(hub.rootVersions[.today] == 1)
         hub.openExternal(.journal(key))
+        #expect(hub.panel == .measure(.heartRate) && hub.dashboard.current)
+        hub.preferences.value.features.journal = true
+        hub.openExternal(.journal(key))
         #expect(hub.panel == .journal && hub.dashboard.day == day)
         hub.journalEditing = true
         hub.openExternal(.today(nil))

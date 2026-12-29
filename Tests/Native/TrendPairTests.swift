@@ -93,6 +93,32 @@ struct TrendPairTests {
         }
     }
 
+    @Test func cachedTrendsJoinOlderReadingsOnceAndRespectReset() async throws {
+        let clock = DayClock(try #require(TimeZone(identifier: "America/New_York")))
+        let end = try #require(clock.start("2026-03-17"))
+        try await withSession { session in
+            for offset in -62...0 where offset != -40 && offset != -6 {
+                let key = clock.key(clock.shifted(end, by: offset))
+                let row = DaySummary(day: key, model: "test", recovery: offset < -29 ? 51 : 84)
+                try await session.store.save(row, for: session.token)
+            }
+            let page = try await session.page(end, clock: clock)
+            let query = TrendsGraph.Query(key: .recovery, compare: nil, count: 30, day: end,
+                                          revision: 1, token: session.token, store: ObjectIdentifier(session.store),
+                                          zone: clock.calendar.timeZone)
+            let primary = try #require(page.recentSeries(.recovery, endingOn: end, length: 30, clock: clock))
+            let joined = try await TrendReview.load(query, primary: primary, page: page, session: session, reset: nil)
+            let fresh = try await TrendReview.load(query, primary: primary, page: nil, session: session, reset: nil)
+            let change = try #require(joined.changes.first)
+            #expect(change.before == fresh.changes.first?.before && change.now == fresh.changes.first?.now)
+            #expect(change.now.points.count == 29 && change.before.points.count == 29)
+            #expect(change.difference == 33)
+            let recent = try await TrendReview.load(query, primary: primary, page: page, session: session,
+                                                     reset: clock.shifted(end, by: -24))
+            #expect(recent.changes.isEmpty && recent.previousCount == 0)
+        }
+    }
+
     private func withSession(_ run: (SourceSession) async throws -> Void) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("TrendPair-\(UUID())")
         let store = try await StoreLocation.open(under: root)

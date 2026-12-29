@@ -109,6 +109,19 @@ public struct Personalization: Codable, Equatable, Sendable {
     public var useBars = false
     public var showCoach = true
 
+    // Optional on disk so 3.0–3.2 records retain their original settings.
+    // A pre-existing Journal reminder is an explicit choice.
+    private var featureChoices: FeatureChoices?
+    public var features: FeatureChoices {
+        get { featureChoices ?? FeatureChoices(journal: alerts.enabled.contains(.journal)) }
+        set { featureChoices = newValue }
+    }
+
+    public mutating func adoptLegacyFeatures(in defaults: UserDefaults) {
+        guard featureChoices == nil, defaults.object(forKey: "noop.hydrationTracking") as? Bool == true else { return }
+        features.setTracking(.hydration, enabled: true)
+    }
+
     public init() {}
 
     public func years(on date: Date, clock: DayClock) -> Int? {
@@ -119,6 +132,7 @@ public struct Personalization: Codable, Equatable, Sendable {
     /// Read the prior app's explicit choices. Do not infer notification or sensor consent from having a profile.
     public static func previous(in defaults: UserDefaults) -> Self {
         var value = Self()
+        value.adoptLegacyFeatures(in: defaults)
         func number(_ key: String) -> Double? { (defaults.object(forKey: key) as? NSNumber)?.doubleValue }
         func int(_ key: String, _ fallback: Int, _ range: ClosedRange<Int>) -> Int {
             guard let n = defaults.object(forKey: key) as? Int, range.contains(n) else { return fallback }

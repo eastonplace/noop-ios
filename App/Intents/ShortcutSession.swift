@@ -73,7 +73,9 @@ struct ShortcutSession {
             guard !hub.training.isActive, hub.training.isReady else { throw ShortcutProblem.busy }
             hub.openExternal(.train)
             guard hub.training.openSetup(lift: choice == .lift) else { throw ShortcutProblem.busy }
-        case .journal: hub.openExternal(.journal(clock.key(Date())))
+        case .journal:
+            guard hub.preferences.value.features.journal else { throw ShortcutProblem.unavailable }
+            hub.openExternal(.journal(clock.key(Date())))
         case .alarm: hub.openExternal(.alarms)
         case .device: hub.openExternal(.device)
         case .alerts: hub.openExternal(.alerts)
@@ -126,11 +128,13 @@ struct ShortcutSession {
     }
 
     func moment(at date: Date) async throws {
+        guard hub.preferences.value.features.journal else { throw ShortcutProblem.unavailable }
         try requireFreeScreen()
         let original = try await ShortcutText.rawEntry(for: date, session: source, clock: clock)
         let updated = ShortcutText.marking(original, at: date, clock: clock)
         try await verify()
         try requireFreeScreen()
+        guard hub.preferences.value.features.journal else { throw ShortcutProblem.unavailable }
         guard original != updated else { return }
         do { try await source.update(updated, replacing: original) }
         catch StorageError.concurrentChange { throw ShortcutProblem.journal }

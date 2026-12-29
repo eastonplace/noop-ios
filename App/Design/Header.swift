@@ -32,6 +32,13 @@ struct DayHeader: View {
                 hub.select(hub.clock.shifted(day, by: direction == .increment ? 1 : -1))
             }
             Spacer(minLength: 0)
+            if hub.preferences.value.showCoach {
+                Button { hub.panel = .coach } label: {
+                    Image(systemName: "bubble.left.and.text.bubble.right")
+                        .font(.body.weight(.medium))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Coach").accessibilityIdentifier("\(tab.rawValue).coach")
+            }
             if tab == .trends {
                 Button { hub.panel = .share } label: {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 17, weight: .regular))

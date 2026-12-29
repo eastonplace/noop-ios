@@ -9,6 +9,7 @@
         let catalog: Catalog
         let current: JournalEntry
         let done: (Catalog) -> Void
+        let features: FeatureChoices
         let water: DrinkAmount
         let caffeine: DrinkAmount
         @State private var vessel: String
@@ -21,9 +22,10 @@
         @Environment(\.dismiss) private var dismiss
 
         init(session: SourceSession, catalog: Catalog, current: JournalEntry, units: DisplayUnits,
-             locale: Locale, done: @escaping (Catalog) -> Void) {
+             locale: Locale, features: FeatureChoices, done: @escaping (Catalog) -> Void) {
             let water = DrinkAmount(kind: .water, units: units, locale: locale)
             let caffeine = DrinkAmount(kind: .coffee, units: units, locale: locale)
+            self.features = features
             self.water = water
             self.caffeine = caffeine
             _vessel = State(initialValue: water.display(catalog.value.serving))
@@ -37,40 +39,43 @@
 
         private var edited: JournalBook? {
             var result = book
-            if book.waterEnabled {
+            if features.hydration {
                 guard let size = water.parse(vessel, preserving: book.serving) else { return nil }
                 result.serving = size
             }
-            if dose.trimmed.isEmpty { result.coffeeServing = nil }
-            else {
-                guard let amount = caffeine.parse(dose, preserving: book.coffeeServing) else { return nil }
-                result.coffeeServing = amount
+            if features.caffeine {
+                if dose.trimmed.isEmpty { result.coffeeServing = nil }
+                else {
+                    guard let amount = caffeine.parse(dose, preserving: book.coffeeServing) else { return nil }
+                    result.coffeeServing = amount
+                }
             }
             return result.validDrinks ? result : nil
         }
 
         private var drinkSettings: some View {
             Section {
-                Toggle("Track hydration", isOn: $book.waterEnabled)
-                if book.waterEnabled {
+                if features.hydration {
                     amountField("My container", unit: water.unit, text: $vessel, hint: "Amount")
                         .accessibilityIdentifier("journal.water.serving")
                 }
-                amountField("My caffeine dose", unit: "mg", text: $dose, hint: "Time only")
-                    .accessibilityIdentifier("journal.coffee.serving")
-                DatePicker("Estimate bedtime", selection: Binding(
-                    get: { Calendar.current.date(bySettingHour: book.bedtime / 60, minute: book.bedtime % 60,
-                                                 second: 0, of: .now) ?? Date() },
-                    set: { value in
-                        let cal = Calendar.current
-                        book.bedtime = cal.component(.hour, from: value) * 60 + cal.component(.minute, from: value)
-                    }), displayedComponents: .hourAndMinute)
+                if features.caffeine {
+                    amountField("My caffeine dose", unit: "mg", text: $dose, hint: "Time only")
+                        .accessibilityIdentifier("journal.coffee.serving")
+                    DatePicker("Estimate bedtime", selection: Binding(
+                        get: { Calendar.current.date(bySettingHour: book.bedtime / 60, minute: book.bedtime % 60,
+                                                     second: 0, of: .now) ?? Date() },
+                        set: { value in
+                            let cal = Calendar.current
+                            book.bedtime = cal.component(.hour, from: value) * 60 + cal.component(.minute, from: value)
+                        }), displayedComponents: .hourAndMinute)
+                }
             } header: {
                 Text("Quick drinks").font(.subheadline.weight(.medium)).textCase(nil)
             } footer: {
                 if edited == nil {
-                    Text("Enter a container size between 1 and 5,000 mL and a positive dose or leave it blank.")
-                } else {
+                    Text("Check your serving size.")
+                } else if features.caffeine {
                     Text("Leave caffeine blank to log time only. New amounts apply to future entries on this source.")
                 }
             }.listRowBackground(Ink.canvas)
@@ -91,10 +96,11 @@
             NavigationStack {
                 List {
                     if let failure { Text(failure).foregroundStyle(Ink.accent) }
-                    drinkSettings
+                    if features.hydration || features.caffeine { drinkSettings }
                     Section {
                         Button("Add question", systemImage: "plus") { field = Question(canonical: "", custom: true) }
-                        ForEach(book.questions) { item in
+                        let displayed = book.questions.filter { $0.included(caffeine: features.caffeine) }
+                        ForEach(displayed) { item in
                             Button {
                                 field = item
                             } label: {
@@ -112,7 +118,12 @@
                                         .foregroundStyle(Ink.muted)
                                 }
                             }
-                        }.onMove { book.questions.move(fromOffsets: $0, toOffset: $1) }
+                        }.onMove { offsets, destination in
+                            var ordered = displayed
+                            ordered.move(fromOffsets: offsets, toOffset: destination)
+                            let positions = book.questions.indices.filter { book.questions[$0].included(caffeine: features.caffeine) }
+                            for (index, question) in zip(positions, ordered) { book.questions[index] = question }
+                        }
                     } header: {
                         HStack {
                             Text("Questions").font(.subheadline.weight(.medium)).textCase(nil)
@@ -176,7 +187,8 @@
                     }
                 }
                 .sheet(item: $stack) { initial in
-                    StackEditor(initial: initial, current: current, questions: book.questions) { new in
+                    StackEditor(initial: initial, current: current,
+                                questions: book.questions.filter { $0.included(caffeine: features.caffeine) }) { new in
                         if let index = book.stacks.firstIndex(where: { $0.id == initial.id }) {
                             if let new { book.stacks[index] = new } else { book.stacks.remove(at: index) }
                         } else if let new {

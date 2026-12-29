@@ -126,18 +126,27 @@ struct TrendsView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 DayHeader(tab: .trends)
                 FlexibleRow(spacing: 6) {
-                    Button { picker == .measure ? dismiss() : toggle(.measure) } label: {
-                        HStack(spacing: 8) {
-                            mark(hub.trend)
-                            Text(hub.trend.pickerLabel).lineLimit(type.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.86)
-                            Image(systemName: picker == .measure ? "chevron.up" : "chevron.down")
-                                .font(.caption.weight(.medium)).foregroundStyle(Palette.soft)
+                    HStack(spacing: 1) {
+                        Button { picker == .measure ? dismiss() : toggle(.measure) } label: {
+                            HStack(spacing: 8) {
+                                mark(hub.trend)
+                                Text(hub.trend.pickerLabel).lineLimit(type.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.86)
+                                Image(systemName: picker == .measure ? "chevron.up" : "chevron.down")
+                                    .font(.caption.weight(.medium)).foregroundStyle(Palette.soft)
+                            }
+                            .font(.body.weight(.medium)).frame(minHeight: 44).contentShape(Rectangle())
                         }
-                        .font(.body.weight(.medium)).frame(minHeight: 44).contentShape(Rectangle())
+                        .accessibilityLabel(picker == .measure ? "Close menu" : hub.trend.pickerLabel)
+                        .accessibilityHint(picker == .measure ? "Return to the chart" : "Choose a measure")
+                        .accessibilityIdentifier(picker == .measure ? "trends.dismiss" : "trends.measure").accessibilityFocused($focus, equals: .measure)
+                        if picker == nil {
+                            Button { hub.panel = .measure(hub.trend) } label: {
+                                Image(systemName: "info.circle").font(.subheadline)
+                                    .foregroundStyle(Palette.soft).frame(width: 44, height: 44).contentShape(Rectangle())
+                            }.accessibilityLabel("About \(hub.trend.label.lowercased())")
+                                .accessibilityIdentifier("trends.about")
+                        }
                     }
-                    .accessibilityLabel(picker == .measure ? "Close menu" : hub.trend.pickerLabel)
-                    .accessibilityHint(picker == .measure ? "Return to the chart" : "Choose a measure")
-                    .accessibilityIdentifier(picker == .measure ? "trends.dismiss" : "trends.measure").accessibilityFocused($focus, equals: .measure)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button { picker == .compare ? dismiss() : toggle(.compare) } label: {
                         HStack(spacing: 6) {
@@ -171,7 +180,6 @@ struct TrendsView: View {
                 }
                 .accessibilityHidden(picker != nil)
                 TrendShortcuts().accessibilityHidden(picker != nil)
-                ContextLinks().accessibilityHidden(picker != nil)
             }.padding(.horizontal, 16).padding(.bottom, 28)
         }
         .customScroll()
@@ -193,6 +201,9 @@ struct TrendsView: View {
         }
         .onChange(of: picker != nil && (hub.tab != .trends || hub.panel != nil || hub.changingSource)) { _, hidden in
             if hidden { picker = nil }
+        }
+        .onChange(of: hub.preferences.value.features) { _, features in
+            if let other, !features.includes(other) { self.other = nil }
         }
         .onChange(of: hub.trend) { _, new in if other == new { other = nil } }
         .toolbar(.hidden, for: .navigationBar)
@@ -224,11 +235,12 @@ struct TrendsView: View {
                 }
                 ForEach(TrendData.groups, id: \.title) { group in
                     Hairline()
-                    Text(group.title == TrendData.groups.first?.title && target == .compare ? "Compare with" : group.title)
+                    let title = group.title == "Activity & journal" && !hub.preferences.value.features.journal ? "Activity" : group.title
+                    Text(group.title == TrendData.groups.first?.title && target == .compare ? "Compare with" : title)
                         .font(.caption.weight(.medium)).foregroundStyle(Palette.soft).padding(.top, 10)
                         .accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
-                        ForEach(group.metrics) { metric in
+                        ForEach(group.metrics.filter(hub.preferences.value.features.includes)) { metric in
                             if target == .measure || metric != hub.trend {
                                 option(metric, target: target, selected: selected == metric)
                             }
@@ -320,7 +332,7 @@ struct TrendsGraph: View {
         return Plot(query: key, primary: first, secondary: second)
     }
 
-    struct Query: Equatable {
+    struct Query: Equatable, Sendable {
         let key: Measure
         let compare: Measure?
         let count: Int
@@ -400,15 +412,11 @@ struct TrendsGraph: View {
                                    from: from, through: day, clock: hub.clock, units: hub.units)
                 }
                 if showHistory {
-                    CalendarMap(metric: metric, series: points, from: max(from, hub.clock.shifted(day, by: -34)), through: day)
-                    Button { raw = true } label: {
-                        HStack {
-                            Text("All readings")
-                            Spacer()
-                            Text("\(points.points.count)").foregroundStyle(Palette.soft)
-                            Chev()
-                        }.frame(minHeight: 44).contentShape(Rectangle()).sectionRule(5)
-                    }.buttonStyle(.plain)
+                    if compare == nil, current != nil, metric != .heartRate {
+                        TrendReviewPanel(query: key, points: points)
+                    }
+                    CalendarMap(metric: metric, series: points, from: from, through: day, showList: { raw = true })
+                        .id(from...day)
                 }
             }
         }
@@ -591,6 +599,8 @@ private struct CalendarMap: View {
     let series: SignalSeries
     let from: Date
     let through: Date
+    let showList: () -> Void
+    @State private var page = 0
 
     // At local midnight, Foundation's day ordinal can jump across a DST change.
     // Number the local date in GMT, but keep readings and taps in the source zone.
@@ -609,6 +619,8 @@ private struct CalendarMap: View {
     var body: some View {
         let clock = hub.clock
         let calendar = clock.calendar
+        let slice = CalendarSlice(from: self.from, through: self.through, page: page, clock: clock)
+        let from = slice.start, through = slice.end
         let first = civilID(from, in: calendar)
         let last = max(first, civilID(through, in: calendar))
         let prefix = (calendar.component(.weekday, from: from) - local.firstWeekday + 7) % 7
@@ -618,9 +630,26 @@ private struct CalendarMap: View {
         let short = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.abbreviated).day()
         VStack(alignment: .leading, spacing: 12) {
             FlexibleRow(spacing: 5) {
-                SurfaceTitle("Calendar").accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("\(from, format: short) – \(through, format: short)").captionLabel()
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Calendar").font(.title3.weight(.medium)).accessibilityAddTraits(.isHeader)
+                    Text("\(from, format: short) – \(through, format: short)").captionLabel()
+                        .accessibilityIdentifier("trends.calendar.interval")
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 4) {
+                    if slice.earlier || slice.offset > 0 {
+                        Button { page = slice.offset + 1 } label: {
+                            Image(systemName: "chevron.left").font(.subheadline).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }.disabled(!slice.earlier).accessibilityLabel("Earlier dates").accessibilityIdentifier("trends.calendar.previous")
+                        Button { page = slice.offset - 1 } label: {
+                            Image(systemName: "chevron.right").font(.subheadline).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }.disabled(slice.offset == 0).accessibilityLabel("Later dates").accessibilityIdentifier("trends.calendar.next")
+                    }
+                    Button(action: showList) {
+                        Image(systemName: "list.bullet").frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("List readings for selected range")
+                    .accessibilityIdentifier("trends.readings")
+                }
             }
             VStack(spacing: 4) {
                 HStack(spacing: 0) {
@@ -668,7 +697,7 @@ private struct CalendarDayCell: View {
         let date = offset == 0 ? through : clock.shifted(through, by: offset)
         let value = series.reading(on: date, calendar: calendar)?.value
         let band = metric == .recovery ? RecoveryBand(value) : nil
-        let selected = offset == 0
+        let selected = calendar.isDate(date, inSameDayAs: hub.dashboard.day)
         let amount = value == nil ? "No reading" : hub.units.value(value, metric, units: true)
         let description = amount + (band.map { ", \($0.rawValue) recovery" } ?? "")
         Button {
@@ -722,21 +751,58 @@ private struct CalendarDayCell: View {
 
 private struct TrendShortcuts: View {
     @Environment(Hub.self) private var hub
+    @Environment(\.dynamicTypeSize) private var type
+
+    /// A preview of the same seven calendar slots as Insights, from the existing page.
+    private var recoveryWeek: [Double?] {
+        let date = hub.dashboard.day
+        guard !hub.changingSource, let series = hub.dashboard.page?.recentSeries(
+            .recovery, endingOn: date, length: 7, clock: hub.clock
+        ) else { return [] }
+        return (-6...0).map { offset in
+            let day = hub.clock.shifted(date, by: offset)
+            guard let score = series.reading(on: day, calendar: hub.clock.calendar)?.value,
+                  (0...100).contains(score) else { return nil }
+            return score
+        }
+    }
+
+    private var insightsLabel: some View {
+        let week = recoveryWeek
+        let measured = week.compactMap { $0 }
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Insights").font(.headline)
+                if measured.count >= 4 {
+                    let mean = measured.reduce(0, +) / Double(measured.count)
+                    Text("\(hub.units.value(mean, .recovery, units: true)) avg recovery · 7 days").captionLabel()
+                } else {
+                    Text("Weekly comparisons and recovery patterns").captionLabel()
+                }
+            }
+            Spacer(minLength: 0)
+            if !type.isAccessibilitySize && measured.count >= 4 {
+                HStack(alignment: .bottom, spacing: 5) {
+                    ForEach(week.indices, id: \.self) { index in
+                        let score = week[index]
+                        RoundedRectangle(cornerRadius: 1.5).fill(Palette.recovery(score))
+                            .frame(width: 6, height: max(2, (score ?? 0) * 0.35))
+                    }
+                }.accessibilityHidden(true)
+            }
+            Chev()
+        }.frame(minHeight: 64).contentShape(Rectangle())
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             if let session = hub.source {
-                SignalExplorerLink(tab: .trends)
-                Divider()
                 NavigationLink {
                     InsightsView(session: session, date: hub.dashboard.day, units: hub.units,
                                  preferences: hub.preferences.value, onProfile: { hub.panel = .profile },
-                                 onJournal: { hub.panel = .journal }).plainBackButton()
+                                 onJournal: hub.optionalAction(.journal(nil))).plainBackButton()
                 } label: {
-                    HStack {
-                        Text("Insights")
-                        Spacer()
-                        Chev()
-                    }.frame(minHeight: 44).contentShape(Rectangle())
+                    insightsLabel
                 }.buttonStyle(.plain).accessibilityIdentifier("trends.insights")
                 Divider()
                 NavigationLink {
@@ -745,28 +811,15 @@ private struct TrendShortcuts: View {
                                  onProfile: { hub.panel = .profile }).plainBackButton()
                 } label: {
                     HStack {
-                        Text("Fitness age & VO₂ max")
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Fitness age & VO₂ max").font(.headline)
+                            Text("90-day charts and estimate inputs").captionLabel()
+                        }
                         Spacer()
                         Chev()
-                    }.frame(minHeight: 44).contentShape(Rectangle())
+                    }.frame(minHeight: 64).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("trends.fitness")
-                Divider()
             }
-            Button { hub.panel = .measure(hub.trend) } label: {
-                HStack {
-                    Text("About \(hub.trend.label.lowercased())")
-                    Spacer()
-                    Chev()
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Divider()
-            Button { hub.panel = .share } label: {
-                HStack {
-                    Text("Share report")
-                    Spacer()
-                    Chev()
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain)
         }.font(.body).sectionRule(6)
     }
 }

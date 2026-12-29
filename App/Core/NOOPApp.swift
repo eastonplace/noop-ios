@@ -307,7 +307,7 @@ private final class SystemDelivery: @unchecked Sendable {
 final class NOOPDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
-        application.shortcutItems = IconAction.allCases.map(\.item)
+        application.shortcutItems = [IconAction.heart.item, IconAction.workout.item]
         for job in ApplicationServices.Job.allCases {
             BGTaskScheduler.shared.register(forTaskWithIdentifier: job.rawValue, using: .main) { task in
                 // Registration uses .main. Install synchronously, before work can start.

@@ -65,7 +65,17 @@ One strip covers observed time. Drag horizontally or tap the strip to inspect a 
 
 Review shows active time, distance, pace and pulse before saving. The saved receipt adds a local route drawing and access to the full workout. Only opening the map requests the basemap. The ordinary receipt image omits precise locations. Route export is a separate action. The full view changes identity with the workout so a previous file, map or deletion prompt cannot cross over to another run. Test a GPS-off start, a paused gap, a poor fix and a partial final split in both units.
 
+## Daily detail
+
+- **Features** in Settings controls plans, Coach, guided breathing and Journal. Hydration, caffeine and mood each turn on Journal. Pausing Journal preserves those choices, existing answers and stacks. Hiding guided breathing keeps the overnight respiratory rate. Sensor access and Coach privacy have separate controls.
+- **Today** keeps finished sessions above remaining plans. A comparison after heart rate uses the preceding seven calendar days, with at least four readings after the latest baseline reset. Show recovery differences of eight or more points first, then sleep duration differences of at least 30 minutes. Smaller shifts leave the space free. Tap 14 days to reveal the range and average for each available daily series.
+- **Train** groups recorded time by workout type. The slim marker on each bar shows scheduled time. Completion counts linked sessions only. Unscheduled time still counts, and running distance excludes other sports. Moving to a new week collapses the detail.
+- **Sleep** groups nights by local wake date. The bars show time in bed, the labels show time asleep, and dashed lines mark average bed and wake times when at least four nights have readings. Inspect one night or open it. Adjusting the Tonight preview changes neither the saved wake time nor any alarm.
+
 ## Interpreting longer trends
+
+- **What changed** uses equally long adjacent periods ending on the selected date. Tap a row for dates and sample counts. Each period needs at least four dates and half the period covered. Related patterns compare groups with at least four pairs each. Prior strain uses consecutive days. These are descriptive comparisons.
+- **Calendar** pages backward in blocks of up to 35 days. Its list button covers the full selected range. The header offers Coach, sharing and the selected measure’s information. Sensor readings are in that detail. Keep Insights and Fitness age & VO₂ max as separate destinations.
 
 - **Training load** is on Train just below the plan. The blue line shows 7-day load, the dashed line shows 42-day load and the bars show daily strain. Drag to read one date. The next-day slider starts at the selected day’s baseline and changes a local projection only. The comparison needs 14 measured days. A gap of three days restarts the count.
 - **Customize Today** can add the 7-day value. It opens the same comparison as Train. The dashboard shares its projection only for the current library, source generation, day, time zone and data revision. When unpinned, Today skips the longer read.

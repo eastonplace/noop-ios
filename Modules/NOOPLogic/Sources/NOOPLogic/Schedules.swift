@@ -87,7 +87,7 @@ public enum Schedule {
                                            message: "Start getting ready for bed.", destination: "noop://sleep"))
                 }
             }
-            if prefs.enabled.contains(.journal), (!journalDone || offset > 0),
+            if settings.features.journal, prefs.enabled.contains(.journal), (!journalDone || offset > 0),
                prefs.journalDays.isEmpty || prefs.journalDays.contains(weekday),
                !prefs.quiet.contains(prefs.journalTime), let time = clock.occurrence(prefs.journalTime, on: date), time > now {
                 result.append(Reminder(id: "journal.\(day)", trigger: .once(time), title: "Journal",

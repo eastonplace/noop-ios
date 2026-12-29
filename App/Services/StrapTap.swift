@@ -8,6 +8,10 @@ import UIKit
 
 enum StrapTapAction: String, Codable, CaseIterable {
     case off, sync, breathe, moment, buzz
+
+    func available(in features: FeatureChoices) -> Bool {
+        (self != .breathe || features.breathe) && (self != .moment || features.journal)
+    }
 }
 
 /// Firmware event 14 is already a double tap. Keep just the choice and its
@@ -85,7 +89,8 @@ extension Hub {
               let session = source, session.source.peripheralID == device else { return }
         let setting = StrapTapSetting(preferences, device: device)
         let dayClock = clock
-        guard let claim = setting.take(event, now: .now), let radio = wrist.radio,
+        guard let claim = setting.take(event, now: .now), claim.action.available(in: preferences.value.features),
+              let radio = wrist.radio,
               acceptsTap(device, at: event) else { return }
         Task {
             do {
@@ -97,7 +102,8 @@ extension Hub {
                 try await session.check()
                 guard source?.token == session.token, source?.store === session.store,
                       dayClock.calendar.timeZone == clock.calendar.timeZone,
-                      wrist.radio === radio, setting.choice == claim, acceptsTap(device, at: event) else { return }
+                      wrist.radio === radio, setting.choice == claim, claim.action.available(in: preferences.value.features),
+                      acceptsTap(device, at: event) else { return }
                 switch claim.action {
                 case .off: return
                 case .breathe: open(.breathe)

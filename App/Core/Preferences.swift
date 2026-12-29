@@ -77,6 +77,7 @@ final class Preferences {
         } else if isolated {
             value = Self.disconnected
         } else { value = .previous(in: defaults) }
+        if !isolated && !saveFailed { value.adoptLegacyFeatures(in: defaults) }
         avatar = defaults.data(forKey: "profile.avatarImageData" + suffix)
         preparePortrait()
     }
@@ -110,6 +111,7 @@ final class Preferences {
             clean.alarms = original.alarms
             value = clean
         }
+        if id == "original", !saveFailed { value.adoptLegacyFeatures(in: defaults) }
     }
 
     private static func decode(_ record: Any) throws -> Personalization {

@@ -63,6 +63,7 @@ struct Question: Codable, Sendable, Equatable, Identifiable {
         default: return .other
         }
     }
+    func included(caffeine: Bool) -> Bool { caffeine || custom || canonical != JournalBook.lateCaffeine }
     var numeric: Bool { kind != .bool }
     var unit: String {
         if case .numeric(let label) = kind { return label ?? "" }
@@ -84,15 +85,17 @@ struct Stack: Identifiable, Codable, Sendable, Equatable {
 struct JournalBook: Sendable, Codable, Equatable {
     var questions: [Question] = []
     var stacks: [Stack] = []
-    var waterEnabled = true
+    // Retained for catalog compatibility. Visibility now belongs to Features.
+    var waterEnabled = false
     var serving = 250.0
     var coffeeServing: Double?
     var bedtime = 23 * 60
     var visible: [Question] { questions.filter { !$0.hidden } }
 
+    static let lateCaffeine = "Did you have caffeine late in the day?"
     static let starters = [
         ("Did you drink any alcohol?", "nutrition"),
-        ("Did you have caffeine late in the day?", "nutrition"),
+        (lateCaffeine, "nutrition"),
         ("Did you view a screen in bed?", "lifestyle"),
         ("Did you eat close to bedtime?", "nutrition"),
         ("Did you feel stressed?", "behaviour"),
@@ -132,7 +135,7 @@ struct JournalBook: Sendable, Codable, Equatable {
         if let size = defaults?.integer(forKey: "noop.hydrationCustomSizeML"), (1...5000).contains(size) {
             book.serving = Double(size)
         }
-        book.waterEnabled = defaults?.object(forKey: "noop.hydrationTracking") as? Bool ?? true
+        book.waterEnabled = defaults?.object(forKey: "noop.hydrationTracking") as? Bool ?? false
         return book
     }
 
@@ -154,12 +157,30 @@ struct Catalog: Sendable {
     let visible: [Question]
     let sections: [Group: [Question]]
 
-    init(value: JournalBook, original: Data?, owner: SourceToken) {
+    let includeCaffeine: Bool
+
+    init(value: JournalBook, original: Data?, owner: SourceToken, includeCaffeine: Bool = true) {
+        self.includeCaffeine = includeCaffeine
         self.value = value
         self.original = original
         self.owner = owner
-        visible = value.visible
+        visible = value.visible.filter { $0.included(caffeine: includeCaffeine) }
         sections = Dictionary(grouping: visible, by: \.section)
+    }
+
+    /// Keep the complete catalog intact when editing while a tracker is paused.
+    func presented(caffeine: Bool) -> Self {
+        guard includeCaffeine != caffeine else { return self }
+        return Self(value: value, original: original, owner: owner, includeCaffeine: caffeine)
+    }
+
+    var quickStacks: [Stack] {
+        let excluded = Set(value.questions.filter { !$0.included(caffeine: includeCaffeine) }.map(\.id))
+        return value.stacks.filter(\.active).compactMap { item in
+            var stack = item
+            stack.items = item.items.filter { !excluded.contains($0.key) }
+            return stack.items.isEmpty ? nil : stack
+        }
     }
 
     func progress(_ entry: JournalEntry) -> (count: Int, total: Int) {

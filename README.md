@@ -6,7 +6,7 @@
 
 NOOP reads supported WHOOP signals over Bluetooth, stores history on the iPhone, and calculates daily metrics locally. Local features work without a WHOOP cloud account. The app is independent of WHOOP. Its scores are estimates and have no clinical validation.
 
-**Review build 261** uses [2.0.4 build 256](https://github.com/eastonplace/noop-ios/commit/7130e7705c1ad68a9ec5f17ff04bc76e8bc906bf) for compatibility and compares iPhone features with [RyanBR’s NOOP](https://github.com/ryanbr/noop/commit/2a1de7609843b095505274ad6fc811757210be80). See the [implementation comparison and remaining device checks](docs/3.0/Current-parity.md). The app targets iPhone only, starting at iOS 17.
+**Review build 262** uses [2.0.4 build 256](https://github.com/eastonplace/noop-ios/commit/7130e7705c1ad68a9ec5f17ff04bc76e8bc906bf) for compatibility and compares iPhone features with [RyanBR’s NOOP](https://github.com/ryanbr/noop/commit/2a1de7609843b095505274ad6fc811757210be80). See the [implementation comparison and remaining device checks](docs/3.0/Current-parity.md). The app targets iPhone only, starting at iOS 17.
 
 ## Around the app
 
@@ -15,7 +15,7 @@ NOOP reads supported WHOOP signals over Bluetooth, stores history on the iPhone,
 | Today | Review Recovery, Sleep and Strain, inspect readings, open a planned workout or review a completed activity. Recorded activities appear before pending plans and pinned measurements. |
 | Train | Build a weekly plan or schedule a specific workout or routine, record a run, start a Quick Lift or resume a session. A plan can stay on its local day or use a specific time. |
 | Sleep | Compare time asleep with need, inspect stages, edit times, review naps and plan for tonight. |
-| Trends | Compare two metrics on matching days, explore periods from one week to a year and open the recorded day. |
+| Trends | Compare metrics, open Coach or share a report. Use the list icon by Calendar for dated values. In Insights, tap a weekday or drag the recovery comparison cutoff. |
 
 Coach and Journal open in context. Opt in separately to notifications, Live Activities, widget details and Apple Health. Lock Screen updates depend on iOS and fresh strap readings. [Strava](docs/3.0/Strava.md) is optional and uses an athlete’s own registration. Only new, eligible run recordings can enter the automatic queue. GPS and heart rate start off. Check visibility on the actual account before relying on it.
 

@@ -9,6 +9,7 @@
         let session: SourceSession
         let clock: DayClock
         let units: DisplayUnits
+        let features: FeatureChoices
         let compare: JournalHealthComparison?
         let onEditing: @MainActor (Bool) -> Void
         let onSaved: @MainActor (JournalEntry) -> Void
@@ -40,13 +41,14 @@
 
         public init(
             session: SourceSession, date: Date = .now, clock: DayClock = DayClock(),
-            units: DisplayUnits = DisplayUnits(), compare: JournalHealthComparison? = nil,
+            units: DisplayUnits = DisplayUnits(), features: FeatureChoices = .init(), compare: JournalHealthComparison? = nil,
             onEditing: @escaping @MainActor (Bool) -> Void = { _ in },
             onSaved: @escaping @MainActor (JournalEntry) -> Void = { _ in }
         ) {
             self.session = session
             self.clock = clock
             self.units = units
+            self.features = features
             self.compare = compare
             self.onEditing = onEditing
             self.onSaved = onSaved
@@ -79,8 +81,8 @@
                         }.journalSection()
                     }
                     if let catalog, let day, draft.day == day.original.day {
-                        checkIn
-                        drinks(catalog.value)
+                        if features.mood { checkIn }
+                        if features.hydration || features.caffeine { drinks(catalog.value) }
                         notes(catalog)
                         habits(catalog)
                         NavigationLink {
@@ -128,7 +130,7 @@
             }
             .sheet(isPresented: $manager) {
                 if let catalog {
-                    BookView(session: session, catalog: catalog, current: draft, units: units, locale: locale) { self.catalog = $0 }
+                    BookView(session: session, catalog: catalog, current: draft, units: units, locale: locale, features: features) { self.catalog = $0.presented(caffeine: features.caffeine) }
                 }
             }
             .sheet(item: $intake) { kind in
@@ -191,7 +193,7 @@
                 guard request == reload, !Task.isCancelled else { return }
                 if day == nil {
                     day = opened
-                    catalog = configuration
+                    catalog = configuration.presented(caffeine: features.caffeine)
                     draft = opened.baseline
                 }
                 var dates: [String: Bool] = [:]
@@ -344,7 +346,7 @@
 
         private func drinks(_ book: JournalBook) -> some View {
             VStack(spacing: 6) {
-                ForEach(Intake.allCases.filter { $0 != .water || book.waterEnabled }) { kind in
+                ForEach(Intake.allCases.filter { $0 == .water ? features.hydration : features.caffeine }) { kind in
                     let answer = draft.answers[kind.key]
                     let measure = DrinkAmount(kind: kind, units: units, locale: locale)
                     let amount = book.quickAmount(kind)
@@ -487,7 +489,7 @@
                                     title: "Mark remaining as no",
                                     items: QuickReview.unanswered(book.visible, entry: draft, previous: nil))
                             }
-                            ForEach(book.value.stacks.filter(\.active)) { stack in
+                            ForEach(book.quickStacks) { stack in
                                 NOOPOption(stack.name) {
                                     review = ReviewBatch(title: stack.name, items: stack.items)
                                 }
@@ -500,7 +502,7 @@
                         } label: {
                             Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
                         }
-                        .accessibilityLabel("Manage questions, stacks and drinks")
+                        .accessibilityLabel("Manage Journal")
                     }
                 }
                 ForEach(Group.allCases, id: \.self) { section in

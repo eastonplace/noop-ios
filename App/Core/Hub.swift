@@ -1013,6 +1013,7 @@ final class Hub {
     func openExternal(_ route: ExternalRoute) {
         guard !changingSource else { return }
         guard ready else { pendingRoute = route; return }
+        guard preferences.value.allows(route) else { return }
         if panel == .journal, journalEditing, let source {
             afterJournal = (source.token, route)
             return
@@ -1081,8 +1082,14 @@ final class Hub {
         }
     }
 
+    func optionalAction(_ route: ExternalRoute) -> (@MainActor () -> Void)? {
+        guard preferences.value.allows(route) else { return nil }
+        return { [weak self] in self?.open(route) }
+    }
+
     func open(_ route: ExternalRoute) {
         guard ready else { pendingRoute = route; return }
+        guard preferences.value.allows(route) else { return }
         cancelNavigation()
         switch route {
         case .today(let key):

@@ -90,6 +90,11 @@ public final class TrainingModel {
     public private(set) var errorMessage: String?
     public var scheduled: [TrainingPlan] { scheduled(in: .current) }
 
+    func hasUpcomingBlock(in calendar: Calendar, now: Date = .now) -> Bool {
+        let today = calendar.startOfDay(for: now)
+        return pendingPlans.contains { $0.blockID != nil && $0.scheduledDate(in: calendar) >= today }
+    }
+
     /// A checkpoint owns its booking until completion or discard. Keep the
     /// stored plan intact so a discarded session can restore its reminder.
     var pendingPlans: LazyFilterSequence<[TrainingPlan]> {

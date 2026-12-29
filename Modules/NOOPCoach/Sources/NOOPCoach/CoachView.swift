@@ -60,6 +60,7 @@ public struct CoachView: View {
     @Environment(\.locale) private var locale
     private let initialQuestion: @MainActor () -> String?
     private let onRoute: @MainActor (ExternalRoute) -> Void
+    private let routeAvailable: @MainActor (ExternalRoute) -> Bool
     @State private var model: ConversationModel
     @State private var panel: Panel?
     @State private var voice = VoiceOutput()
@@ -70,11 +71,13 @@ public struct CoachView: View {
     public init(session: SourceSession, date: Date, training: TrainingModel? = nil, clock: DayClock = .init(),
                 initialQuestion: @escaping @MainActor () -> String? = { nil },
                 onPrivacyChange: @escaping @MainActor () -> Void = {},
+                routeAvailable: @escaping @MainActor (ExternalRoute) -> Bool = { _ in true },
                 onRoute: @escaping @MainActor (ExternalRoute) -> Void) {
         _model = State(initialValue: ConversationModel(session: session, date: date, training: training, clock: clock,
                                                         onPrivacyChange: onPrivacyChange))
         self.initialQuestion = initialQuestion
         self.onRoute = onRoute
+        self.routeAvailable = routeAvailable
     }
 
     public var body: some View {
@@ -156,6 +159,7 @@ public struct CoachView: View {
                     ForEach(model.thread.messages) { message in
                         ConversationTurn(message: message, allowActions: !model.thread.legacy && !model.busy,
                                saved: message.body.routine.map { model.savedRoutines.contains($0.id) } == true,
+                               showLink: message.body.destination.map { routeAvailable($0.route) } ?? false,
                                read: voice.read, route: route, review: { show(.routine($0)) })
                     }
                     if let partial = model.preview {

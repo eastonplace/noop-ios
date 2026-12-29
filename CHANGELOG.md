@@ -4,6 +4,25 @@ NOOP is an independent iPhone project for a WHOOP strap you own. It calculates f
 estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
 products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
+## 3.3.0
+
+Build 263.
+
+- Choose optional features in Settings. Keep saved entries when hiding a tool.
+- Explore seven nights of bedtimes, wake times and sleep debt. Try a wake time for tonight.
+- Compare Trends with the preceding period, explore related readings and page back through the calendar. Fitness age and VO₂ max stay directly accessible.
+- See how lifting, cardio and running distance add up across the week.
+- Open 14-day ranges on Today and see when recovery or time asleep stands out.
+
+## 3.2.0
+
+Build 262.
+
+- Trends keeps Coach and sharing in the header. Use the list icon by Calendar for dated values.
+- In Insights, tap a day to compare it with the same weekday last week.
+- Open any nightly signal to see your usual range and 30 nights of readings. Compare 7-day and 42-day training load in place.
+- Explore how recovery varied with sleep and previous-day strain. Adjust the cutoff to compare groups of days.
+
 ## 3.1.0
 
 Build 261.

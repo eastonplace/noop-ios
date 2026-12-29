@@ -20,11 +20,14 @@ struct NotificationsView: View {
         SettingsList {
             delivery
             choices("Daily", [.morning, .target, .reachedTarget, .windDown, .workout])
-            choices("Reminders", [.plan, .journal, .weekly])
+            let features = prefs.value.features
+            choices("Reminders", [Notice.plan, .journal, .weekly].filter {
+                ($0 != .journal || features.journal) && ($0 != .plan || features.trainingPlans)
+            })
             choices("WHOOP", [.lowBattery, .batteryFull, .disconnected])
             if hub.alerts.canPrompt { checkIns }
             WindDownTiming(settings: $prefs.value)
-            ReminderTiming(alerts: $prefs.value.alerts)
+            ReminderTiming(alerts: $prefs.value.alerts, features: features)
             Section {
                 Toggle("Quiet hours", isOn: $prefs.value.alerts.quiet.enabled)
                 if prefs.value.alerts.quiet.enabled {
@@ -238,8 +241,9 @@ private struct WindDownTiming: View {
 
 private struct ReminderTiming: View {
     @Binding var alerts: AlertPreferences
+    let features: FeatureChoices
     var body: some View {
-        if alerts.enabled.contains(.plan) {
+        if features.trainingPlans && alerts.enabled.contains(.plan) {
             Section {
                 Stepper(alerts.planLead == 0 ? "At start time" : "\(alerts.planLead) min before",
                         value: $alerts.planLead, in: 0...120, step: 5)
@@ -247,7 +251,7 @@ private struct ReminderTiming: View {
                 SettingsHint("Applies to plans with reminders turned on.")
             }
         }
-        if alerts.enabled.contains(.journal) {
+        if features.journal && alerts.enabled.contains(.journal) {
             Section {
                 ClockField(title: "Time", minute: $alerts.journalTime)
                 DisclosureGroup {

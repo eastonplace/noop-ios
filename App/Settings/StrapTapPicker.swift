@@ -24,7 +24,9 @@ struct StrapTapPicker: View {
                 case .moment, .buzz: confirmation = Confirmation(source: token, action: value)
                 case .off, .breathe, .sync: choose(value, for: token)
                 }
-            }), options: [StrapTapAction.off, .buzz, .sync, .breathe, .moment].filter { $0 != .sync || hub.historyEnabled }) { action in
+            }), options: [StrapTapAction.off, .buzz, .sync, .breathe, .moment].filter {
+                $0.available(in: hub.preferences.value.features) && ($0 != .sync || hub.historyEnabled)
+            }) { action in
                 switch action {
                 case .off: "Off"
                 case .buzz: "Buzz back"
@@ -44,7 +46,7 @@ struct StrapTapPicker: View {
         .onChange(of: token, initial: true) { _, _ in
             confirmation = nil
             let choice = setting.choice?.action ?? .off
-            selected = choice == .sync && !hub.historyEnabled ? .off : choice
+            selected = !choice.available(in: hub.preferences.value.features) || (choice == .sync && !hub.historyEnabled) ? .off : choice
         }
         .confirmationDialog(confirmation?.action == .buzz ? "Buzz this WHOOP after each double tap?" :
                                 "Save a Journal timestamp with each double tap?",

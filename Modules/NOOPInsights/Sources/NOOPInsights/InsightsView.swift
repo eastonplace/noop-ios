@@ -59,13 +59,9 @@ private struct InsightsContent: View {
             } else if let data = snapshot {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        Text(data.current.date.formatted(date: .complete, time: .omitted))
-                            .note()
-                        NavigationLink {
-                            WeeklyView(data: data, units: units).plainBackButton()
-                        } label: {
-                            WeeklyHero(data: data, units: units)
-                        }
+                        WeekExplorer(data: data, units: units)
+                        RecoveryExplorer(data: data, units: units)
+                        NightlySignals(data: data, units: units)
                         recovery(data)
                         patterns(data)
                         if let onJournal {
@@ -114,19 +110,15 @@ private struct InsightsContent: View {
     }
 
     private func recovery(_ data: InsightSnapshot) -> some View {
-        let range = data.resolvedCount > 0 ? "\(data.inside) of \(data.resolvedCount) in your usual range" : "Building personal ranges"
         let hrv = data.current.value(.hrv).map { units.value($0, .hrv, units: true) } ?? "Waiting for a full night"
         let need = data.current.value(.sleepNeed)
-        let ready = need.flatMap { data.recovery(after: $0) } != nil
+        let forecast = need.flatMap { data.recovery(after: $0) }.map {
+            "\(number($0.lower, 0))–\(number($0.upper, 0))% estimated with \(Language.duration(minutes: need)) of sleep"
+        }
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Recovery").font(.footnote.weight(.medium)).foregroundStyle(Ink.muted).accessibilityAddTraits(.isHeader)
             VStack(spacing: 11) {
-                NavigationLink {
-                    MonitorView(data: data, units: units).plainBackButton()
-                } label: { DetailLabel("Health monitor", range) }
-                Divider()
                 if let pattern = data.overnight {
-                    PatternRow(pattern: pattern, session: session, units: units)
+                    PatternRow(pattern: pattern, session: session, units: units, journal: onJournal != nil)
                     Divider()
                 }
                 NavigationLink {
@@ -136,7 +128,7 @@ private struct InsightsContent: View {
                 NavigationLink {
                     ForecastView(data: data, units: units).plainBackButton()
                 } label: {
-                    DetailLabel("Recovery forecast", ready ? "Try different sleep durations" : "Building your baseline")
+                    DetailLabel("Recovery forecast", forecast ?? "Building your baseline")
                 }
             }
             .panel()
@@ -145,16 +137,16 @@ private struct InsightsContent: View {
 
     private func patterns(_ data: InsightSnapshot) -> some View {
         let age = data.days.last(where: { $0.estimatedAge != nil })?.estimatedAge.map { number($0,0) + " years · latest estimate" }
-        let load = data.trainingSeries.current.load
+        let body = data.days.last(where: { $0.value(.weight) != nil })
+        let weight = body.map { units.value($0.value(.weight), .weight, units: true)
+            + " · " + $0.date.formatted(.dateTime.month(.abbreviated).day().year()) }
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Training & body").font(.footnote.weight(.medium)).foregroundStyle(Ink.muted).accessibilityAddTraits(.isHeader)
             VStack(spacing: 11) {
                 NavigationLink {
                     LoadView(data: data, units: units).plainBackButton()
                 } label: {
-                    DetailLabel("Training load",
-                                load.map { "\($0.measuredDays) days of strain" } ?? "Recent and longer-term strain")
-                }
+                    LoadPreview(series: data.trainingSeries, units: units)
+                }.accessibilityIdentifier("insights.load")
                 Divider()
                 NavigationLink {
                     SportRecoveryView(session: session, data: data, units: units).plainBackButton()
@@ -176,78 +168,21 @@ private struct InsightsContent: View {
                     BodyView(data: data, session: session, units: units, profile: preferences) { next in
                         snapshot = next
                     }.plainBackButton()
-                } label: { DetailLabel("Body measurements", "Weight, waist and composition") }
+                } label: { DetailLabel("Body measurements", weight ?? "Weight, waist and composition") }
             }
             .panel()
         }
     }
 }
 
-struct WeeklyHero: View {
+struct WeeklyView: View {
     let data: InsightSnapshot
     let units: DisplayUnits
-    var showArrow = true
-
-    var body: some View {
-        let week = data.days.suffix(7)
-        let lead = data.pairs.first { $0.mean != nil }
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Weekly review").font(.body.weight(.medium))
-                Spacer()
-                if showArrow {
-                    Image(systemName: "chevron.right").font(.caption.weight(.medium))
-                        .foregroundStyle(Ink.muted).accessibilityHidden(true)
-                }
-            }
-            if let lead {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(units.value(lead.mean, lead.field, units: true)).figure(.largeTitle)
-                        .foregroundStyle(Ink.tint(lead.field))
-                    Text("Average \(lead.field.label.lowercased()) · \(lead.week.count) of 7 days").note()
-                }
-                HStack(alignment: .bottom, spacing: 6) {
-                    let top = lead.field == .recovery ? 100 : max(1, lead.week.max() ?? 1)
-                    ForEach(week) { day in
-                        let value = day.value(lead.field)
-                        VStack(spacing: 8) {
-                            VStack(spacing: 5) {
-                                Spacer(minLength: 0)
-                                if let value {
-                                    if lead.field == .recovery {
-                                        Text(units.value(value, lead.field)).font(.caption.monospacedDigit())
-                                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                                    }
-                                    RoundedRectangle(cornerRadius: 2)
-                                        .fill(Ink.tint(lead.field)).frame(width: 17)
-                                        .frame(height: max(2, value / top * 72))
-                                }
-                            }
-                            .frame(maxWidth: .infinity).frame(height: lead.field == .recovery ? 102 : 72)
-                            .overlay(alignment: .bottom) { InsightRule() }
-                            Text(day.date.formatted(.dateTime.weekday(.narrow))).font(.caption).foregroundStyle(Ink.muted)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(day.date.formatted(date: .abbreviated, time: .omitted))
-                        .accessibilityValue(value == nil ? "No reading" : units.value(value, lead.field, units: true))
-                    }
-                }
-            } else {
-                Text("Your first week starts here").figure()
-                Text("Sync your WHOOP to compare measured days and see how the week changes.").note()
-            }
-        }
-        .panel()
-    }
-}
-
-private struct WeeklyView: View {
-    let data: InsightSnapshot
-    let units: DisplayUnits
-    @State private var field = Measure.recovery
+    @State var field: Measure
     var body: some View {
         DetailPage(title: "Weekly review") {
-            WeeklyHero(data: data, units: units, showArrow: false)
+            Text("Week ending \(data.current.date, format: .dateTime.month().day().year())").note()
+            TrendPanel(field, units: units, days: Array(data.days.suffix(14))).id(field)
             VStack(alignment: .leading, spacing: 14) {
                 Text("This week vs. last week").font(.subheadline.weight(.medium))
                 ForEach(data.pairs) { pair in
@@ -281,7 +216,6 @@ private struct WeeklyView: View {
                 Text("Each week covers seven calendar days ending on the selected day or seven days earlier. Changes need four measured days in both weeks.").note()
             }
             .panel()
-            TrendPanel(field, units: units, days: Array(data.days.suffix(14)))
             if data.pairs.contains(where: { $0.mean != nil }) {
                 ShareLink(item: data.reviewText(units: units)) {
                     Label("Share weekly averages", systemImage: "square.and.arrow.up")

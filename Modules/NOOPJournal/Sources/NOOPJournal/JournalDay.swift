@@ -230,8 +230,8 @@ public enum JournalQuestions {
         return totals
     }
 
-    public static func isComplete(_ entry: JournalEntry, session: SourceSession) async throws -> Bool {
-        let progress = try await Catalog.load(session).progress(entry)
+    public static func isComplete(_ entry: JournalEntry, session: SourceSession, includeCaffeine: Bool = true) async throws -> Bool {
+        let progress = try await Catalog.load(session).presented(caffeine: includeCaffeine).progress(entry)
         return progress.count == progress.total
     }
 }

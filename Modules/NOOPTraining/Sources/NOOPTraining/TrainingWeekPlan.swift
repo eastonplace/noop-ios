@@ -74,7 +74,7 @@ struct TrainingWeekPlan: Equatable {
 }
 
 extension TrainingIndex {
-    private static func family(_ sport: String) -> String {
+    static func family(_ sport: String) -> String {
         switch sport.lowercased() {
         case "strength", "strength training", "lift", "weightlifting", "weight training", "bodybuilding", "powerlifting": "lift"
         case "run", "running", "treadmill run": "run"

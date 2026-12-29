@@ -47,7 +47,6 @@ public struct DailyOverview: Sendable {
     public let page: DayPage
     public let pulse: PulseOverview
     public let series: [Measure: SignalSeries]
-    public let journal: JournalEntry
     public let measured: Date?
     public let reviewable: [ActivityCandidate]
 
@@ -55,16 +54,14 @@ public struct DailyOverview: Sendable {
         self.page = DayPage(key: key)
         self.pulse = PulseOverview()
         self.series = [:]
-        self.journal = JournalEntry(day: key)
         self.measured = nil
         self.reviewable = []
     }
 
-    init(page: DayPage, pulse: PulseOverview, series: [Measure: SignalSeries], journal: JournalEntry, measured: Date?, dismissed: Set<Date>) {
+    init(page: DayPage, pulse: PulseOverview, series: [Measure: SignalSeries], measured: Date?, dismissed: Set<Date>) {
         self.page = page
         self.pulse = pulse
         self.series = series
-        self.journal = journal
         self.measured = measured
         reviewable = page.report?.activities.filter { candidate in
             !dismissed.contains(candidate.start) &&
@@ -93,12 +90,11 @@ public extension SourceSession {
                 row.read(metric).map { SignalPoint(date, $0) }
             })
         }
-        let journal = try await journal(on: clock.key(clock.shifted(start, by: 1)))
         let latest = try await store.latestSamples(.heartRate, source: id).first?.timestamp
         try await check()
         let dismissed: Set<Date> = day.report?.activities.isEmpty == false ?
             try await load(Set<Date>.self, in: "review", for: day.key) ?? [] : []
-        return DailyOverview(page: day, pulse: pulse, series: series, journal: journal, measured: latest, dismissed: dismissed)
+        return DailyOverview(page: day, pulse: pulse, series: series, measured: latest, dismissed: dismissed)
     }
 
     func saveSleep(_ night: StoredSleep, replacing old: StoredSleep?, clock: DayClock = .init()) async throws {

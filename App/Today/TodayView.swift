@@ -67,8 +67,14 @@ struct TodayView: View {
                         }
                         HeartPanel(data: data).id(page.key)
                     }
-                    if page.summary != nil { TodayMetrics(data: data) }
-                    ContextLinks()
+                    if page.summary != nil {
+                        if let highlight = TodayHighlight.pick(from: data.series, day: hub.dashboard.day, clock: hub.clock,
+                                                               reset: hub.preferences.value.baselineReset) {
+                            TodayHighlightRow(highlight: highlight)
+                        }
+                        TodayMetrics(data: data)
+                    }
+                    OptionalTools()
                     if !hub.needsConnection && !hub.wrist.paired && page.summary != nil { ConnectPanel() }
                     if let end = data.measured, end <= Date(), hub.dashboard.current {
                         Text("Last reading \(end, format: Date.FormatStyle(date: .abbreviated, time: .shortened))")
@@ -270,14 +276,15 @@ private struct Agenda: View {
 
     var body: some View {
         let training = hub.training
-        let plans = training.plans(on: hub.dashboard.day, calendar: hub.clock.calendar)
+        let plans = hub.preferences.value.features.trainingPlans
+            ? training.plans(on: hub.dashboard.day, calendar: hub.clock.calendar) : []
         let canStart = hub.dashboard.current && !training.isActive && !hub.needsConnection
         if !workouts.isEmpty || needsReview || !plans.isEmpty || (showQuickStart && canStart) {
             VStack(alignment: .leading, spacing: 2) {
                 FlexibleRow(spacing: type.isAccessibilitySize ? 0 : 8) {
                     Button { hub.open(.train) } label: {
                         HStack(spacing: 6) {
-                            Text(workouts.isEmpty && plans.isEmpty ? "Schedule" : "Training").font(.title3.weight(.semibold))
+                            Text(hub.preferences.value.features.trainingPlans && workouts.isEmpty && plans.isEmpty ? "Schedule" : "Training").font(.title3.weight(.semibold))
                             Chev()
                         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
@@ -358,7 +365,7 @@ private struct SessionRows: View {
                                     Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(Palette.highRecovery)
                                         .accessibilityLabel("Completed")
                                 }
-                                if let plan = hub.training.matchedPlan(for: record.id) {
+                                if hub.preferences.value.features.trainingPlans, let plan = hub.training.matchedPlan(for: record.id) {
                                     Text("Counts for \(plan.title)").font(.caption).foregroundStyle(Palette.soft)
                                 }
                                 Text("\(record.start, style: .time) · \(Language.duration(minutes: (record.duration ?? record.end.timeIntervalSince(record.start)) / 60))")
@@ -390,6 +397,7 @@ private struct SessionRows: View {
 }
 
 private struct TodayMetrics: View {
+    @State private var expanded = false
     @Environment(Hub.self) private var hub
     @Environment(\.dynamicTypeSize) private var size
     let data: DailyOverview
@@ -400,7 +408,19 @@ private struct TodayMetrics: View {
                 if !remaining.isEmpty {
                     Text("Health metrics").font(.body.weight(.medium)).accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Text("14 days").font(.caption).foregroundStyle(Palette.faint).accessibilityHidden(true)
+                    if remaining.contains(where: { (data.series[$0]?.points.count ?? 0) > 1 }) {
+                        Button { expanded.toggle() } label: {
+                            HStack(spacing: 5) {
+                                Text("14 days")
+                                Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2)
+                            }
+                            .font(.footnote).foregroundStyle(Palette.soft)
+                            .frame(minHeight: 44).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(expanded ? "Hide 14-day ranges" : "Show 14-day ranges")
+                        .accessibilityIdentifier("today.ranges")
+                    }
                 }
                 Button { hub.panel = .personalize } label: {
                     HStack(spacing: 8) {
@@ -438,23 +458,25 @@ private struct TodayMetrics: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(title), \(value == nil ? "Unavailable" : hub.units.value(value, metric, units: true))")
                 .accessibilityIdentifier("today.\(metric.rawValue)")
+                if expanded, let values = data.series[metric], values.points.count > 1 {
+                    MetricRange(metric: metric, values: values)
+                }
             }
         }.sectionRule(1)
     }
 }
 
-struct ContextLinks: View {
+private struct OptionalTools: View {
     @Environment(Hub.self) private var hub
     var body: some View {
-        VStack(spacing: 0) {
-            if hub.preferences.value.showCoach {
-                link("Ask Coach", .coach)
-                Hairline()
-            }
-            link("Journal", .journal)
-            Hairline()
-            link("Breathe", .breathe)
-        }.sectionRule(0)
+        let features = hub.preferences.value.features
+        if features.journal || features.breathe {
+            VStack(spacing: 0) {
+                if features.journal { link("Journal", .journal) }
+                if features.journal && features.breathe { Hairline() }
+                if features.breathe { link("Breathe", .breathe) }
+            }.sectionRule(0)
+        }
     }
 
     private func link(_ title: String, _ panel: Panel) -> some View {

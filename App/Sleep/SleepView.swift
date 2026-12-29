@@ -70,13 +70,15 @@ struct SleepView: View {
                             }.sectionRule(20)
                         }
                     }
-                    SleepPlan(day: page)
+                    if !page.days.isEmpty, let session = hub.source {
+                        SleepWeekPanel(session: session, page: page).id(page.key)
+                    }
+                    SleepPlan(day: page).id(page.key)
                     NapList(page: page, edit: $edit).environment(\.timeZone, zone)
                     if night != nil, let session = eligible {
                         MissedSleep(session: session, day: hub.dashboard.day, edit: $edit)
                             .id(hub.dashboard.revision)
                     }
-                    ContextLinks()
                 } else { DayLoading() }
             }.padding(.horizontal, 16).padding(.bottom, 28)
         }
@@ -202,6 +204,17 @@ private struct NightVitals: View {
     @Environment(Hub.self) private var hub
     let summary: DaySummary?
 
+    private func typical(_ metric: Measure) -> String? {
+        let lower = hub.clock.shifted(hub.dashboard.day, by: -7)
+        let start = hub.clock.key(max(lower, hub.preferences.value.baselineReset ?? lower))
+        guard let page = hub.dashboard.page else { return nil }
+        let values = page.days.compactMap { row in
+            row.day >= start && row.day < page.key ? row.read(metric) : nil
+        }
+        guard values.count >= 4 else { return nil }
+        return "Avg " + hub.units.value(values.reduce(0, +) / Double(values.count), metric, units: metric == .efficiency)
+    }
+
     var body: some View {
         let keys = [Measure.efficiency, .restingHR, .respiratoryRate]
         if let summary, keys.contains(where: { summary.read($0) != nil }) {
@@ -210,6 +223,7 @@ private struct NightVitals: View {
                     let title = key == .respiratoryRate ? "Breathing" : key == .efficiency ? "Efficiency" : key.label
                     let value = summary.read(key)
                     let saved = key == .efficiency && summary.fromLegacyStore && value != nil
+                    let average = typical(key)
                     Button { hub.panel = .measure(key) } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 5) {
@@ -218,12 +232,13 @@ private struct NightVitals: View {
                                 Chev()
                             }
                             Reading(metric: key, value: value, size: 21)
+                            if let average { Text(average).captionLabel().monospacedDigit() }
                         }
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                         .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                         .accessibilityLabel(saved ? "Saved efficiency" : title)
-                        .accessibilityValue(hub.units.value(value, key, units: true))
+                        .accessibilityValue([hub.units.value(value, key, units: true), average].compactMap { $0 }.joined(separator: ", "))
                 }
             }.sectionRule(10)
         }
@@ -711,46 +726,76 @@ private struct SleepPlan: View {
     @Environment(\.locale) private var locale
     @Environment(Hub.self) private var hub
     let day: DayPage
+    @State private var shift = 0
+
+    private func stamp(_ date: Date) -> String {
+        date.formatted(.dateTime.hour().minute().showingTime(in: locale))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            let settings = hub.preferences.value
-            let current = hub.dashboard.current
-            let tonight = current && !hub.needsConnection
-                ? day.tonightMinutes(at: .now, clock: hub.clock, goal: settings.sleepGoal) : nil
-            let prior = day.summary?.read(.sleepNeed).flatMap { (180...840).contains($0) ? $0 : nil }
-            let minutes = current ? Double(tonight ?? settings.sleepGoal) : prior
-            let title = current ? (tonight == nil ? "Sleep goal" : "Estimated need") : "Sleep need"
-            let tomorrow = hub.clock.shifted(hub.dashboard.day, by: 1)
-            let plan = current ? Schedule.sleepPlan(settings, wakeDay: tomorrow, clock: hub.clock, need: tonight) : nil
-            if current {
-                Text("Tonight").font(.body.weight(.medium)).accessibilityAddTraits(.isHeader)
-            }
-            FlexibleRow {
-                if let plan {
-                    Stat(title: "Bedtime", value: plan.bedtime.formatted(.dateTime.hour().minute().showingTime(in: locale)), color: Palette.sleep)
+        let settings = hub.preferences.value
+        let current = hub.dashboard.current
+        let tonight = current && !hub.needsConnection
+            ? day.tonightMinutes(at: .now, clock: hub.clock, goal: settings.sleepGoal) : nil
+        let tomorrow = hub.clock.shifted(hub.dashboard.day, by: 1)
+        let need = Language.duration(minutes: Double(tonight ?? settings.sleepGoal))
+        if current {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Tonight").font(.title3.weight(.medium)).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Text(need + (tonight == nil ? " goal" : " estimated need")).font(.subheadline).foregroundStyle(Palette.soft)
                 }
-                Stat(title: title, value: Language.duration(minutes: minutes))
-                Stat(title: "Sleep debt", value: Language.duration(minutes: day.summary?.read(.sleepDebt)))
-            }
-            if current {
-                Hairline()
-                Button { hub.panel = .alerts } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Wind-down reminders")
-                            if let plan {
-                                Text("Bedtime is based on waking at \(plan.wake, style: .time).")
-                                    .font(.footnote).foregroundStyle(Palette.soft)
+                if let plan = Schedule.sleepPlan(settings, wakeDay: tomorrow, clock: hub.clock, need: tonight) {
+                    let wake = plan.wake.addingTimeInterval(Double(shift * 60))
+                    let bed = plan.bedtime.addingTimeInterval(Double(shift * 60))
+                    FlexibleRow {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Label("Bedtime", systemImage: "moon.fill").captionLabel()
+                            Text(stamp(bed)).numeric(26).foregroundStyle(Palette.sleep)
+                                .lineLimit(1).minimumScaleFactor(0.68).accessibilityIdentifier("sleep.plan.bed")
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(spacing: 5) {
+                            Label("Wake up", systemImage: "sunrise.fill").captionLabel()
+                            HStack(spacing: 0) {
+                                adjustment(-15, wake: wake, tomorrow: tomorrow)
+                                Text(stamp(wake)).numeric(21).lineLimit(1).minimumScaleFactor(0.7)
+                                    .accessibilityIdentifier("sleep.plan.wake")
+                                adjustment(15, wake: wake, tomorrow: tomorrow)
                             }
+                        }.layoutPriority(1)
+                    }
+                    HStack {
+                        Text(shift == 0 ? "Try a wake time to see when to go to bed." : "Preview only. Your alarm hasn’t changed.")
+                            .font(.footnote).foregroundStyle(Palette.soft)
+                        Spacer(minLength: 0)
+                        if shift != 0 {
+                            Button("Reset") { shift = 0 }.font(.subheadline).frame(minWidth: 52, minHeight: 44)
+                                .accessibilityIdentifier("sleep.plan.reset")
                         }
-                        Spacer()
-                        Chev()
-                    }.frame(minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                    }.frame(minHeight: 44)
+                    .onChange(of: plan.wake) { _, _ in shift = 0 }
+                }
                 Hairline()
                 NextAlarm()
-            }
-        }.sectionRule()
+            }.sectionRule()
+        } else if let need = day.summary?.read(.sleepNeed), (180...840).contains(need) {
+            FlexibleRow {
+                Stat(title: "Sleep need", value: Language.duration(minutes: need))
+                Stat(title: "Time asleep", value: Language.duration(minutes: day.summary?.savedAsleepMinutes))
+            }.sectionRule()
+        }
+    }
+
+    private func adjustment(_ step: Int, wake: Date, tomorrow: Date) -> some View {
+        let next = wake.addingTimeInterval(Double(step * 60))
+        return Button { shift += step } label: {
+            Image(systemName: step < 0 ? "minus" : "plus")
+                .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(step < 0 ? "Preview waking 15 minutes earlier" : "Preview waking 15 minutes later")
+        .accessibilityIdentifier(step < 0 ? "sleep.plan.earlier" : "sleep.plan.later")
+        .disabled(!hub.clock.calendar.isDate(next, inSameDayAs: tomorrow))
     }
 }
 

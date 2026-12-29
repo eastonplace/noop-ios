@@ -178,7 +178,8 @@ enum SampleData {
                 }
                 continue
             }
-            if index >= -30 && index.isMultiple(of: 2) && !(current && (signals || withRun || state == "live-run")) {
+            if index >= -30 && (index.isMultiple(of: 2) || (index == -1 && state == "hybrid")) &&
+                !(current && (signals || withRun || state == "live-run")) {
                 let begin = date.addingTimeInterval(10 * 3600 + 19 * 60)
                 let stop = begin.addingTimeInterval(2472)
                 if stop <= now {

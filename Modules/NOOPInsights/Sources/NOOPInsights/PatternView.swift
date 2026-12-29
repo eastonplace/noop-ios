@@ -73,10 +73,11 @@ struct PatternRow: View {
     let pattern: OvernightPattern
     let session: SourceSession
     let units: DisplayUnits
+    var journal = false
 
     var body: some View {
         NavigationLink {
-            PatternDetail(pattern: pattern, session: session, units: units).plainBackButton()
+            PatternDetail(pattern: pattern, session: session, units: units, journal: journal).plainBackButton()
         } label: {
             DetailLabel("Overnight patterns", pattern.headline)
         }
@@ -88,6 +89,7 @@ private struct PatternDetail: View {
     let pattern: OvernightPattern
     let session: SourceSession
     let units: DisplayUnits
+    let journal: Bool
     @State private var context: [String]?
     @State private var failed = false
 
@@ -102,7 +104,7 @@ private struct PatternDetail: View {
                 Text(guidance).note()
             }
             Divider()
-            if pattern.shifted > 0 {
+            if journal && pattern.shifted > 0 {
                 VStack(alignment: .leading, spacing: 6) {
                     if let context {
                         Text(context.isEmpty ? "No matching Journal answers" : "Journal · " + context.joined(separator: " · "))
@@ -146,7 +148,9 @@ private struct PatternDetail: View {
                     Text("The latest reading and two-night average must both cross the limit. A combined shift takes two signals, including resting HR or HRV.")
                     Text("Each signal needs 14 of 28 earlier nights, including a reading in the last 14 days. We leave a one-night gap before the two shown. Only sleep records of 3 to 16 hours count. Dismissed nights are skipped.")
                     Text("Limits sit two spreads from your median. Spread is 1.4826 times the median absolute deviation. The minimums are about 2.5 bpm, 6.3 ms, 0.63 breaths/min and \(units.value(0.3, .temperature, units: true)). Skin temperature change must also exceed \(units.value(0.6, .temperature, units: true)).")
-                    Text("Journal context uses yes answers about alcohol, stress, sauna, feeling unwell, late workouts and travel. Missing answers leave gaps. A match can’t establish a cause.")
+                    if journal {
+                        Text("Journal context uses yes answers about alcohol, stress, sauna, feeling unwell, late workouts and travel. Missing answers leave gaps. A match can’t establish a cause.")
+                    }
                     Text("The Health monitor uses a separate 30-night range. This comparison leaves your scores unchanged.")
                 }
                 .note().padding(.top, 10)

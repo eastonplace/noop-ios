@@ -387,8 +387,15 @@ final class Alerts {
         let request = schedulingRevision, revision = generation
         self.plans = plans
         let data = dashboard.today
-        let check = allowed && !sharingPaused && preferences.value.alerts.enabled.contains(.journal)
-        let done = await Self.journalComplete(check ? data?.journal : nil, session: session)
+        let check = allowed && !sharingPaused && preferences.value.features.journal && preferences.value.alerts.enabled.contains(.journal)
+        // Only users who enabled a reminder need this read. Keep it out of Today
+        // and all date changes, and use the same wake-day convention as Journal.
+        var done = false
+        if check, let day = data?.page.key, let date = dashboard.clock.start(day) {
+            let wakeDay = dashboard.clock.key(dashboard.clock.shifted(date, by: 1))
+            let entry = try? await session.journal(on: wakeDay)
+            done = await Self.journalComplete(entry, session: session, includeCaffeine: preferences.value.features.caffeine)
+        }
         if check {
             do { try await session.check() } catch { return }
         }
@@ -400,9 +407,9 @@ final class Alerts {
         await reconcile()
     }
 
-    static func journalComplete(_ entry: JournalEntry?, session: SourceSession) async -> Bool {
+    static func journalComplete(_ entry: JournalEntry?, session: SourceSession, includeCaffeine: Bool = true) async -> Bool {
         guard let entry else { return false }
-        return (try? await JournalQuestions.isComplete(entry, session: session)) == true
+        return (try? await JournalQuestions.isComplete(entry, session: session, includeCaffeine: includeCaffeine)) == true
     }
 
     private func reschedule() {
@@ -416,13 +423,13 @@ final class Alerts {
         var list = settings.phoneBackup ? Schedule.backup(settings.alarms) : []
         guard !sharingPaused else { return list }
         var queued = routine
-        if let plans, prefs.enabled.contains(.plan) {
+        if settings.features.trainingPlans, let plans, prefs.enabled.contains(.plan) {
             for plan in plans where plan.remind {
                 if case .requested(let item) = plan.reminderState(using: prefs, now: now, clock: clock) {
                     queued.append(item)
                 }
             }
-        } else if plans == nil, let planScope {
+        } else if settings.features.trainingPlans, plans == nil, let planScope {
             queued += existing.compactMap { Self.preservedPlan($0, scope: planScope) }
         }
         if let disconnectedAt, prefs.enabled.contains(.disconnected) {

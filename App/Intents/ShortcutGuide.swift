@@ -10,7 +10,7 @@ struct ShortcutGuide: View {
             Section {
                 Text("“Read my NOOP summary”")
                 Text("“Sync my NOOP strap”")
-                Text("“Mark a moment in NOOP”")
+                if hub.preferences.value.features.journal { Text("“Mark a moment in NOOP”") }
                 if hub.preferences.value.showCoach { Text("“Ask NOOP Coach”") }
             } header: { Text("Try saying") } footer: {
                 if hub.launch.demo {
@@ -18,7 +18,7 @@ struct ShortcutGuide: View {
                 } else if hub.needsConnection {
                     SettingsHint("Reconnect your WHOOP before using Shortcuts.")
                 } else {
-                    SettingsHint("Unlock your iPhone to use NOOP actions. Confirm sync, vibrations and Journal entries in NOOP.")
+                    SettingsHint("Unlock your iPhone to use NOOP actions. Confirm actions in NOOP.")
                 }
             }
             Section {

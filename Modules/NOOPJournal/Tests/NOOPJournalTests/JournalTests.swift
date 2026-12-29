@@ -15,6 +15,29 @@ private func withSession(_ work: (SourceSession) async throws -> Void) async thr
     try await work(source)
 }
 
+@Test func pausedTrackerExcludesItsStarterFromQuestionsStacksAndRemindersWithoutLosingIt() async throws {
+    try await withSession { session in
+        let original = try await Catalog.load(session)
+        var book = original.value
+        let yes = JournalAnswer(yes: true)
+        let name = JournalBook.lateCaffeine
+        let other = "Had tea?"
+        book.questions.append(Question(canonical: other, custom: true))
+        book.stacks = [Stack(name: "Evening", items: [name: yes, other: yes]), Stack(name: "Coffee", items: [name: yes])]
+        let saved = try await original.saving(book, in: session)
+        let paused = saved.presented(caffeine: false)
+        #expect(paused.visible.map(\.id).contains(other) && !paused.visible.map(\.id).contains(name))
+        #expect(paused.quickStacks.count == 1 && paused.quickStacks.first?.items == [other: yes])
+        var entry = JournalEntry(day: "2026-12-28")
+        for item in paused.visible { entry.answers[item.id] = yes }
+        #expect(try await JournalQuestions.isComplete(entry, session: session, includeCaffeine: false))
+        #expect(try await !JournalQuestions.isComplete(entry, session: session))
+        let restored = paused.presented(caffeine: true)
+        #expect(restored.visible == saved.visible && restored.quickStacks == book.stacks)
+        #expect(try await Catalog.load(session).value == book)
+    }
+}
+
 @Test func nextWakeDayHonorsDST() async throws {
     try await withSession { session in
         let clock = DayClock(try #require(TimeZone(identifier: "America/New_York")))
