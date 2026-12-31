@@ -1,4 +1,5 @@
 # Active work
+- [x] Build 267 · Automatic mode ends the standalone heart rate Live Activity. Verified dismissal and settings in Simulator.
 - [x] Build 266 · Automatic live heart rate, history safeguards and battery diagnostics. Tested with a simulated radio and iPhone.
 - [ ] Compare locked-phone sync coverage, overnight gaps and battery drain on a physical WHOOP MG before claiming savings.
 - [x] Build 265 · Medium Today widget with Recovery, HRV and two workout links.

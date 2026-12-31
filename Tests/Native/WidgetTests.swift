@@ -420,6 +420,36 @@ struct WidgetTests {
         #expect(ExternalRoute(url: active) == .active)
     }
 
+    @Test @MainActor func automaticModeMasksOnlyStandaloneHeartAndPreservesConsent() async throws {
+        let name = "NOOP3.test.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = try HealthStore.openSelected(under: root)
+        let session = try await SourceSession.activate(Source(id: "automatic", model: "WHOOP MG"), in: store)
+        let prefs = Preferences(defaults)
+        let saved = LiveChoices(heart: true, workout: true, lift: true, wristCues: true, widgets: true, sync: true)
+        prefs.value.live = saved
+        let live = LiveCoordinator()
+        live.bind(session, preferences: prefs, testing: true)
+        var automatic = saved
+        automatic.heart = false
+        #expect(live.activityPolicy == automatic)
+        live.automaticHeartRate = { false }
+        let queued = try #require(live.activityPolicy)
+        #expect(queued == saved)
+        live.automaticHeartRate = { true }
+        #expect(live.activityPolicy != queued)
+        #expect(live.activityPolicy == automatic)
+        #expect(prefs.value.live == saved)
+        prefs.value.live.heart = false
+        live.automaticHeartRate = { false }
+        #expect(live.activityPolicy?.heart == false)
+        await store.close()
+    }
+
     @Test @MainActor func aFinishedLiftCannotHideHeartRateResumeAfterRelaunch() async throws {
         let suite = "NOOP3.test.\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
