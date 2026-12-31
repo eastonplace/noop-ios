@@ -47,7 +47,7 @@ public enum StrapSyncFailure: Sendable, Equatable {
     }
 }
 
-/// The level, contact with a charger and observation time travel together
+/// The level, charging status and observation time travel together
 /// through asynchronous delivery. Link identity stays in memory only.
 public struct StrapBattery: Sendable, Equatable {
     public let deviceID: UUID
@@ -79,6 +79,9 @@ public enum StrapEvent: Sendable, Equatable {
     case discovered(StrapDevice)
     case sample(StrapSample)
     case battery(StrapBattery)
+    /// Read the current link's power snapshot. Never persist an accessory
+    /// event as a new strap percentage or carry a queued value across links.
+    case powerChanged
     case alarm(UUID, StrapAlarm)
     case tap(UUID, Date)
     case issue(String)

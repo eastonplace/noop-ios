@@ -49,7 +49,7 @@ struct Launch: Sendable {
         }
         let state = arg("--demo-state")
         let sample = args.contains("--demo-seed") && !args.contains("--reference-store")
-        let name = state.flatMap { ["empty", "partial", "offline", "calibrating", "onboarding", "missed", "nap", "signals", "motion", "activity", "histories", "strava", "strava-on", "power", "planned", "run", "live-run", "hybrid", "studio"].contains($0) ? $0 : nil } ?? "normal"
+        let name = state.flatMap { ["empty", "partial", "offline", "calibrating", "onboarding", "missed", "nap", "signals", "motion", "activity", "histories", "strava", "strava-on", "power", "charging", "attached", "planned", "run", "live-run", "hybrid", "studio"].contains($0) ? $0 : nil } ?? "normal"
         self.fixture = sample ? name : nil
         self.root = args.contains("--reference-store") ? directory.appending(path: "Reference204")
             : sample ? directory.appending(path: "Simulator-\(name)") : directory
@@ -124,6 +124,9 @@ struct Launch: Sendable {
             var source = Source(id: id, model: "WHOOP")
             #if targetEnvironment(simulator)
             if fixture == "missed" || fixture == "motion" || fixture == "nap" || fixture == "power" { source.peripheralID = UUID() }
+            if fixture == "charging" || fixture == "attached" {
+                source = Source(id: id, model: "WHOOP MG", peripheralID: UUID())
+            }
             if fixture == "histories" {
                 let old = Source(id: "past", model: "WHOOP 4.0", nickname: "Previous WHOOP")
                 let prior = try await SourceSession.activate(old, in: store)

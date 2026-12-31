@@ -4,6 +4,14 @@ NOOP is an independent iPhone project for a WHOOP strap you own. It calculates f
 estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
 products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
+## 3.7.0
+
+Build 268.
+
+- A bolt on Today shows when your WHOOP reports charging.
+- On WHOOP 5 and MG, open the device page to see the attached PowerPack’s own battery level and when it was reported.
+- Attaching the pack alone keeps low-battery protections in place. Readings arrive without extra Bluetooth requests.
+
 ## 3.6.1
 
 Build 267.

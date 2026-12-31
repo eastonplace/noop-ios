@@ -7,7 +7,6 @@ import NOOPStorage
 import NOOPPipeline
 
 struct DeviceView: View {
-    @Environment(\.locale) private var locale
     @Environment(Hub.self) private var hub
     private enum Intent { case broadcast, buzz }
     private struct Request {
@@ -56,7 +55,7 @@ struct DeviceView: View {
             }
             if wrist.paired { pairing }
         }
-        .navigationTitle("WHOOP")
+        .navigationTitle(wrist.paired ? "Device" : "WHOOP")
         .onDisappear { wrist.stopSearch() }
         .onChange(of: hub.source?.token) { confirming = nil; request = nil; reviewing = nil }
         .sheet(item: $reviewing) { target in
@@ -208,35 +207,15 @@ struct DeviceView: View {
     private var currentDevice: some View {
         let wrist = hub.wrist
         return Section {
-            FlexibleRow(spacing: 18) {
-                StrapDrawing(height: 98).frame(width: 98)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(wrist.name).font(.title2.weight(.medium)).accessibilityAddTraits(.isHeader)
-                    HStack(spacing: 8) {
-                        if wrist.busy && wrist.status != .scanning {
-                            ReadProgress(wrist.state, showsTitle: false, size: 16).accessibilityHidden(true)
-                        }
-                        Text(wrist.status == .scanning ? "Disconnected" : wrist.state).font(.subheadline)
-                    }.foregroundStyle(Palette.soft)
-                    if let date = wrist.syncAt ?? hub.dashboard.data?.measured {
-                        Text((wrist.syncAt == nil ? "Last reading " : "Last sync ") + stamp(date))
-                            .font(.footnote).foregroundStyle(Palette.soft)
-                    }
-                }.fixedSize(horizontal: false, vertical: true)
-            }.padding(.vertical, 12).listRowSeparator(.hidden)
+            DevicePower(wrist: wrist, lastReading: hub.dashboard.data?.measured)
+                .listRowSeparator(.hidden)
             if let issue = wrist.issue { Text(issue).font(.callout).foregroundStyle(Palette.orange) }
-            if let battery = wrist.battery {
-                if let session = hub.source, session.supportsBatteryUse {
-                    NavigationLink {
-                        BatteryUseView(session: session).plainBackButton()
-                    } label: {
-                        batteryRow(wrist, last: battery)
-                    }
-                    .accessibilityHint("Review battery use over the past week")
-                    .accessibilityIdentifier("device.batteryUse")
-                } else {
-                    batteryRow(wrist, last: battery)
+            if wrist.battery != nil, let session = hub.source, session.supportsBatteryUse {
+                NavigationLink("Battery history") {
+                    BatteryUseView(session: session).plainBackButton()
                 }
+                .accessibilityHint("Review strap battery use over the past week")
+                .accessibilityIdentifier("device.batteryUse")
             }
             if let transfer = hub.manualSync, hub.historyEnabled {
                 LabeledContent("Syncing", value: transfer.progress)
@@ -282,29 +261,6 @@ struct DeviceView: View {
             } else if wrist.connected && !hub.launch.quiet {
                 SettingsHint("Disconnecting keeps this WHOOP and its history on your iPhone.")
             }
-        }
-    }
-
-    private func stamp(_ date: Date) -> String {
-        let time = Date.FormatStyle.dateTime.hour().minute().showingTime(in: locale)
-        return date.formatted(Calendar.current.isDateInToday(date) ? time : time.month().day())
-    }
-
-    private func batteryRow(_ wrist: Wrist, last: Int) -> some View {
-        FreshBattery(wrist: wrist) { reading in
-            FlexibleRow(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(reading == nil ? "Last battery level" : "Battery").font(.body)
-                    if let when = wrist.batteryAt {
-                        Text("Checked " + stamp(when)).font(.footnote).foregroundStyle(Palette.soft)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 9) {
-                    ChargeLevel(level: last).frame(width: 39, height: 18)
-                        .foregroundStyle(reading != nil && last <= 15 ? Palette.orange : Palette.ink)
-                    Text("\(last)%").font(.title3.monospacedDigit())
-                }.foregroundStyle(reading == nil ? Palette.soft : Palette.ink)
-            }.padding(.vertical, 7).accessibilityElement(children: .combine)
         }
     }
 }

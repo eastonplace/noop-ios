@@ -160,6 +160,40 @@ final class SharingTests: XCTestCase {
         XCTAssertTrue(disconnect.waitForExistence(timeout: 8))
     }
 
+    @MainActor func testChargingFromTodayShowsSeparatePowerPackReading() {
+        let app = sample("charging")
+        defer { app.terminate() }
+        let battery = app.buttons["app.battery"]
+        XCTAssertTrue(battery.waitForExistence(timeout: 35))
+        XCTAssertTrue(battery.label.contains("68 percent, charging"))
+        XCTAssertGreaterThanOrEqual(battery.frame.height, 44)
+        capture(app, "charging-today")
+        battery.tap()
+        let strap = app.descendants(matching: .any)["device.strapLevel"].firstMatch
+        let pack = app.descendants(matching: .any)["device.packLevel"].firstMatch
+        XCTAssertTrue(pack.waitForExistence(timeout: 10))
+        XCTAssertTrue((strap.value as? String)?.hasPrefix("68 percent, Charging, Updated") == true)
+        XCTAssertTrue((pack.value as? String)?.hasPrefix("42 percent, Updated") == true)
+        XCTAssertLessThan(strap.frame.maxX, pack.frame.minX)
+        capture(app, "charging-device")
+        app.buttons["device.batteryUse"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Last 7 days"].waitForExistence(timeout: 12))
+        capture(app, "charging-history")
+    }
+
+    @MainActor func testEmptyPackDoesNotIndicateChargingAtLargeType() {
+        let app = sample("attached", ["--demo-screen", "device", "-UIPreferredContentSizeCategoryName",
+                                      "UICTContentSizeCategoryAccessibilityL"])
+        defer { app.terminate() }
+        let strap = app.descendants(matching: .any)["device.strapLevel"].firstMatch
+        let pack = app.descendants(matching: .any)["device.packLevel"].firstMatch
+        XCTAssertTrue(pack.waitForExistence(timeout: 35))
+        XCTAssertTrue((strap.value as? String)?.hasPrefix("68 percent, Updated") == true)
+        XCTAssertTrue((pack.value as? String)?.hasPrefix("0 percent, Updated") == true)
+        XCTAssertLessThan(strap.frame.maxY, pack.frame.minY)
+        capture(app, "empty-pack-large")
+    }
+
     @MainActor func testLargeAutomaticHeartSettings() {
         let app = sample("power", ["--demo-screen", "device", "-UIPreferredContentSizeCategoryName",
                                    "UICTContentSizeCategoryAccessibilityL"])
@@ -187,6 +221,8 @@ final class SharingTests: XCTestCase {
         defer { app.terminate() }
         let link = app.buttons["device.batteryUse"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 35))
+        XCTAssertFalse(app.descendants(matching: .any)["device.packLevel"].firstMatch.exists)
+        capture(app, "device-no-pack")
         link.tap()
         XCTAssertTrue(app.staticTexts["Last 7 days"].waitForExistence(timeout: 12))
         for label in ["Latest", "Previous", "Estimated time left"] {
