@@ -42,6 +42,19 @@ final class SharingTests: XCTestCase {
         }
     }
 
+    @MainActor func testAutomaticHeartActivityAtLargeText() {
+        let app = sample("planned", ["--demo-screen", "widgets", "-UIPreferredContentSizeCategoryName",
+                                     "UICTContentSizeCategoryAccessibilityL"])
+        defer { app.terminate() }
+        XCTAssertTrue(app.buttons["widgets.preview"].firstMatch.waitForExistence(timeout: 30))
+        let heart = app.switches["live.heart"].firstMatch
+        reveal(heart, in: app)
+        XCTAssertTrue(heart.label.contains("Heart rate outside workouts"))
+        XCTAssertTrue(heart.label.contains("Hidden in Automatic mode"))
+        XCTAssertGreaterThanOrEqual(heart.frame.height, 44)
+        capture(app, "automatic-heart-activity-large")
+    }
+
     @MainActor func testPreviewingHiddenAndVisibleExamplesNeverEnablesSharing() {
         let app = sample("planned", ["--demo-screen", "widgets"])
         defer { app.terminate() }
@@ -225,6 +238,7 @@ final class SharingTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Live Activities"].waitForExistence(timeout: 10))
         let activities = ["heart", "workout", "lift"].map { app.switches["live." + $0].firstMatch }
         for toggle in activities { XCTAssertEqual(toggle.value as? String, "0") }
+        capture(app, "automatic-heart-activity")
         let details = app.switches["live.details"].firstMatch
         XCTAssertEqual(details.value as? String, "1")
         details.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()

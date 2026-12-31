@@ -126,6 +126,7 @@ final class Hub {
         self.launch = launch
         preferences = launch.settings()
         tab = launch.page.flatMap(SectionTab.init(rawValue:)) ?? .today
+        live.automaticHeartRate = { [weak self] in self?.automaticHeartRate ?? true }
     }
 
     var units: DisplayUnits { preferences.value.units }
@@ -852,13 +853,17 @@ final class Hub {
         return true
     }
 
+    // A temporary live reading for a detail view or sync fallback must never
+    // opt Automatic mode into a persistent Lock Screen activity.
+    var automaticHeartRate: Bool {
+        historyEnabled && !wrist.tools.alwaysLive && wrist.status.verifiedDevice?.family != .whoop4
+    }
+
     /// Rechecked by the radio when iOS wakes it without a SwiftUI render.
     var needsLiveHeart: Bool {
         guard ready, !changingSource, !needsConnection, historyEnabled else { return true }
-        let policy = preferences.value.live
-        if live.showing == .heart || (policy.heart && policy.details && live.systemEnabled && live.dismissedKind != .heart) {
-            return true
-        }
+        // Always Live is enforced by the radio. An old ActivityKit tile
+        // must never cause a new stream request in Automatic mode.
         if let next = wake.next, next.mode != .exactTime, next.date.timeIntervalSinceNow <= 3600 { return true }
         let prompts = alerts.prompts
         if prompts.enabled(.returned) || prompts.enabled(.patterns) || prompts.enabled(.movement) { return true }

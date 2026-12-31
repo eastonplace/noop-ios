@@ -333,7 +333,7 @@ struct LiveSettings: View {
         case .sync: return "Syncing"
         case nil:
             if canResume { return "Dismissed" }
-            return hub.preferences.value.live.hasActivity ? "Ready" : "Off"
+            return hub.live.activityPolicy?.hasActivity == true ? "Ready" : "Off"
         }
     }
 
@@ -341,7 +341,7 @@ struct LiveSettings: View {
         let live = hub.preferences.value.live
         guard hub.live.systemEnabled, hub.live.showing == nil else { return false }
         switch hub.live.dismissedKind {
-        case .heart: return live.heart && live.details
+        case .heart: return !hub.automaticHeartRate && live.heart && live.details
         case .workout: return live.workout && hub.training.live?.isLift == false
         case .lift: return live.lift && hub.training.live?.isLift == true
         case .sync, nil: return false
@@ -366,7 +366,12 @@ struct LiveSettings: View {
             }
             .accessibilityIdentifier(enabling ? "live.enable" : "live.disable")
             .accessibilityHint("Keeps your widget and privacy settings.")
-            Toggle("Live heart rate", isOn: $preferences.value.live.heart).accessibilityIdentifier("live.heart")
+            Toggle(isOn: $preferences.value.live.heart) {
+                Text("Heart rate outside workouts")
+                if hub.automaticHeartRate {
+                    Text("Hidden in Automatic mode.")
+                }
+            }.accessibilityIdentifier("live.heart")
             Toggle("Workouts", isOn: $preferences.value.live.workout).accessibilityIdentifier("live.workout")
             Toggle("Lift", isOn: $preferences.value.live.lift).accessibilityIdentifier("live.lift")
             if hub.historyEnabled {
@@ -383,6 +388,8 @@ struct LiveSettings: View {
                 }
                 if !policy.details {
                     SettingsHint("Health details are off. Heart rate, workout names, distance and exercise details stay hidden.")
+                } else if policy.heart && hub.automaticHeartRate {
+                    SettingsHint("To show heart rate outside workouts, turn on Always Live in WHOOP → Power & diagnostics.")
                 } else if policy.heart {
                     SettingsHint("Open NOOP with a fresh WHOOP reading to start heart rate. Workouts take priority. iOS limits updates.")
                 } else if policy.sync && hub.historyEnabled {

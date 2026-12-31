@@ -4,6 +4,13 @@ NOOP is an independent iPhone project for a WHOOP strap you own. It calculates f
 estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
 products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
+## 3.6.1
+
+Build 267.
+
+- Automatic mode closes the standalone heart rate Live Activity and stops it from keeping the strap streaming.
+- Workouts, Lift and manual sync keep their own Live Activity settings. Always Live remembers your separate heart rate preference.
+
 ## 3.6.0
 
 Build 266.

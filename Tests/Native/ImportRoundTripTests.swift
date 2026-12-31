@@ -39,9 +39,13 @@ struct ImportRoundTripTests {
         defer { hub.setForeground(false); hub.finishJob() }
         hub.setForeground(true)
         hub.panel = nil
+        hub.preferences.value.live.heart = true
+        #expect(hub.automaticHeartRate)
+        #expect(hub.live.activityPolicy?.heart == false)
         #expect(!hub.needsLiveHeart)
         hub.panel = .measure(.heartRate)
         #expect(hub.needsLiveHeart)
+        #expect(hub.live.activityPolicy?.heart == false)
         hub.setForeground(false)
         #expect(!hub.needsLiveHeart)
         hub.setForeground(true)

@@ -79,6 +79,7 @@ struct AppContent: View {
                         }
                     }
                     .onChange(of: hub.preferences.value.showCoach) { _, _ in hub.refreshSurfaces() }
+                    .onChange(of: hub.automaticHeartRate) { _, _ in hub.updateLive() }
                     .onChange(of: hub.live.systemEnabled) { _, _ in hub.refreshSurfaces() }
                     .onChange(of: hub.preferences.clockDisplay) { _, _ in hub.refreshSurfaces() }
                     .onChange(of: hub.preferences.value.units) { _, _ in hub.applyProfile(); hub.refreshSurfaces() }

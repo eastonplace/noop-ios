@@ -15,6 +15,16 @@ final class LiveCoordinator {
     private(set) var lastUpdate: Date?
     private(set) var systemEnabled = false
     @ObservationIgnored private weak var preferences: Preferences?
+    @ObservationIgnored var automaticHeartRate: @MainActor () -> Bool = { true }
+
+    /// Preserve the saved opt-in for Always Live. Use this same policy when
+    /// selecting, enqueueing and publishing so a late pulse cannot restart it.
+    var activityPolicy: LiveChoices? {
+        guard var choices = preferences?.value.live else { return nil }
+        if automaticHeartRate() { choices.heart = false }
+        return choices
+    }
+
     @ObservationIgnored private var sourceKey = ""
     @ObservationIgnored private var testing = false
     @ObservationIgnored private var current: Tile?
@@ -56,9 +66,11 @@ final class LiveCoordinator {
         // Progress callbacks already rate limit a sync. A pulse must not
         // republish unthrottled block counts from the latest transfer.
         // Train owns its own pulse updates. A paused training tile is frozen.
-        if let kind = queued?.attributes?.kind ?? current?.attributes.kind { return kind == .heart }
+        if let kind = queued?.attributes?.kind ?? current?.attributes.kind {
+            return kind == .heart && activityPolicy?.heart == true
+        }
         if publishing || !reconciled { return true }
-        guard let policy = preferences?.value.live, policy.heart, policy.details, systemEnabled,
+        guard let policy = activityPolicy, policy.heart, policy.details, systemEnabled,
               active, Date() >= heartResumeAt, canRetry(heartID, at: Date()) else { return false }
         return true
     }
@@ -185,13 +197,12 @@ final class LiveCoordinator {
     func update(training: TrainingLive?, heart sample: SignalPoint?, foreground: Bool, sync: ManualSync? = nil,
                 trace: [SignalPoint] = []) {
         reconcileDismissals(training: training?.id)
-        guard !testing, let settings = preferences?.value else { return }
+        guard !testing, let settings = preferences?.value, let policy = activityPolicy else { return }
         if active != foreground {
             active = foreground
             systemEnabled = ActivityAuthorizationInfo().areActivitiesEnabled
         }
         let now = Date()
-        let policy = settings.live
         let heart = LiveStatus.freshPulse(sample, at: now)
         let transfer = policy.sync && training == nil ? sync : nil
         if reconciled, !publishing, current == nil {
@@ -276,7 +287,7 @@ final class LiveCoordinator {
             guard let self, !Task.isCancelled, revision == self.generation, self.systemEnabled,
                   let tile = self.current, tile.id == tileID, tile.attributes.sourceKey == self.sourceKey,
                   let previous = self.lastState, previous.pulseDeadline(for: kind) == deadline,
-                  let policy = self.preferences?.value.live, policy.details else { return }
+                  let policy = self.activityPolicy, policy.details else { return }
             switch tile.attributes.kind {
             case .heart: guard policy.heart else { return }
             case .workout: guard policy.workout else { return }
@@ -303,7 +314,7 @@ final class LiveCoordinator {
     }
 
     private func publish(_ pending: Pending, revision: Int) async {
-        guard !testing, pending.policy == preferences?.value.live else { return }
+        guard !testing, pending.policy == activityPolicy else { return }
         let match = pending.attributes?.sessionID
         let all = Tile.activities
         let existing = all.first { $0.attributes.sourceKey == sourceKey && $0.attributes.sessionID == match &&
@@ -318,7 +329,7 @@ final class LiveCoordinator {
         for tile in all where tile.id != existing?.id || !systemEnabled {
             await Self.stopTile(tile.id)
             // MainActor can receive a new command or privacy change while suspended.
-            guard revision == generation, queued == nil, pending.policy == preferences?.value.live else { return }
+            guard revision == generation, queued == nil, pending.policy == activityPolicy else { return }
         }
         guard revision == generation else { return }
         reconciled = true
