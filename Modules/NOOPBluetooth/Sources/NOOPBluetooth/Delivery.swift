@@ -76,7 +76,7 @@ extension StrapClient {
         stream.yield(.battery(StrapBattery(c, level: percent, observedAt: date)))
     }
 
-    private func charge(_ c: Connection, _ charging: Bool, at date: Date) {
+    func charge(_ c: Connection, _ charging: Bool, at date: Date) {
         guard ready === c, date >= (c.chargeReading?.date ?? .distantPast) else { return }
         let previous = maintenanceSeconds(c)
         c.chargeReading = (charging, .now, date)
@@ -98,6 +98,15 @@ extension StrapClient {
         // Keep raw time for event de-duplication. A fast strap clock must
         // never push the gauge ahead of a subsequent solicited reading.
         let powerDate = min(date, received)
+        if device.family == .whoop5 {
+            switch code {
+            case 3, 7, 8, 21, 22, 109:
+                guard bytes[h + 3] == 0 else { return }
+                powerEvent(c, code: code, bytes: bytes, body: h + 12, time: time, date: powerDate)
+                return
+            default: break
+            }
+        }
         if code == 3 {
             // WHOOP 4 only. A truncated event must not consume the timestamp
             // or read its charging flag out of the CRC trailer.
@@ -105,14 +114,15 @@ extension StrapClient {
                   powerDate > (c.batteryDate ?? .distantPast) else { return }
             c.lastEvent[code] = time
             charge(c, bytes[26] == 1, at: powerDate)
+            stream.yield(.powerChanged)
             battery(c, (bytes.short(17) + 5) / 10, observedAt: powerDate)
             return
         }
         c.lastEvent[code] = time
         switch code {
-        case 7, 8: charge(c, code == 7, at: powerDate)
-        case 21, 22:
-            if device.family == .whoop5 { charge(c, code == 21, at: powerDate) }
+        case 7, 8:
+            charge(c, code == 7, at: powerDate)
+            stream.yield(.powerChanged)
         case 9, 10:
             var sample = StrapSample(deviceID: device.id, family: device.family, transport: .event, date: date)
             sample.worn = code == 9

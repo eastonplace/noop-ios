@@ -10,7 +10,7 @@ enum AppChangelog {
     /// MARKETING_VERSION) instead of a third hand-maintained copy that drifted; the literal is only the
     /// fallback outside an app bundle. Add the matching entry to `releases` when the version changes.
     static let currentVersion: String =
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.6.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "3.7.0"
 
     struct Release: Identifiable {
         let version: String
@@ -48,6 +48,11 @@ enum AppChangelog {
 
     /// Newest first. This fork's releases come first; add one for every version bump (see AGENTS.md).
     static let releases: [Release] = [
+        .fork("3.7.0", "PowerPack", "December 2026", [
+            Feature("battery.100percent.bolt", .accent, "Charging on Today", "A bolt appears when your WHOOP reports charging."),
+            Feature("battery.50percent", .accent, "PowerPack level", "See the pack’s own percentage on WHOOP 5 and MG."),
+            Feature("clock", .accent, "Reading times", "Check when each battery last reported its level."),
+        ]),
         .fork("3.6.1", "Quieter Lock Screen", "December 2026", [
             Feature("lock", .accent, "Automatic mode", "No standalone heart rate on your Lock Screen."),
             Feature("figure.run", .heart, "Workout heart rate", "Keep heart rate in your workout and Lift activities."),

@@ -630,11 +630,12 @@ final class Connection {
     var emptyTransfers = 0
     var level: Int?
     var batteryDate: Date?
+    var pack: StrapPower.Pack?
     var chargeReading: (charging: Bool, at: ContinuousClock.Instant, date: Date)?
     var charging: Bool? {
         // WHOOP 4 emits this field about every eight minutes. A stale or
         // absent field cannot exempt a low battery from power saving.
-        guard let chargeReading, chargeReading.at.duration(to: .now) < .seconds(15 * 60) else { return nil }
+        guard let chargeReading, chargeReading.at.duration(to: .now) < .seconds(StrapPower.lifetime) else { return nil }
         return chargeReading.charging
     }
     var lastHistory = ContinuousClock.now.advanced(by: .seconds(-3600))

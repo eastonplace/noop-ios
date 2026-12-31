@@ -71,6 +71,7 @@ final class Wrist {
     private(set) var status: StrapStatus = .idle
     private(set) var battery: Int?
     private(set) var batteryAt: Date?
+    private(set) var power = StrapPower()
     /// Timestamp of the last completed transfer. A connection, live reading
     /// or partial progress never counts. A later failure takes display priority.
     private(set) var syncAt: Date?
@@ -129,6 +130,7 @@ final class Wrist {
         status = .idle
         battery = nil
         batteryAt = nil
+        power = StrapPower()
         syncAt = nil
         syncIssue = nil
         paired = false
@@ -156,6 +158,14 @@ final class Wrist {
             if fixture != "power" {
                 battery = 78
                 batteryAt = syncAt
+            }
+            if fixture == "charging" || fixture == "attached" {
+                name = "WHOOP MG"
+                let now = Date(), charging = fixture == "charging"
+                battery = 68
+                batteryAt = now.addingTimeInterval(-22)
+                power = StrapPower(chargingAt: charging ? batteryAt : nil,
+                                   pack: .init(level: charging ? 42 : 0, observedAt: now.addingTimeInterval(-174)))
             }
             if launch.previewLive { heart.preview() }
             return
@@ -197,7 +207,7 @@ final class Wrist {
             if case .unavailable(let reason) = status, issue == reason,
                next == .idle || next == .scanning { issue = nil }
             status = next
-            if !verified { heart.clear() }
+            if !verified { heart.clear(); power = StrapPower() }
             else if !wasVerified { issue = nil }
             if case .unavailable(let reason) = next { issue = reason }
             if let historyWait {
@@ -209,6 +219,10 @@ final class Wrist {
                 }
             }
         case .discovered: return false // The picker observes the live search directly.
+        case .powerChanged:
+            guard verified, let radio, radio.activeID == sessionID else { return false }
+            power = radio.power
+            return false
         case .battery(let reading):
             guard verified, reading.deviceID == sessionID, radio?.isCurrent(reading) == true,
                   (0...100).contains(reading.level), reading.observedAt <= Date(),

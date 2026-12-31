@@ -118,14 +118,14 @@ struct SettingsView: View {
                                     Text(hub.wrist.state).captionLabel()
                                 }
                                 Spacer(minLength: 0)
-                                FreshBattery(wrist: hub.wrist) { level in
+                                FreshBattery(wrist: hub.wrist) { level, power in
                                     if let level {
                                         HStack(spacing: 6) {
-                                            ChargeLevel(level: level).frame(width: 23, height: 11)
+                                            StrapGauge(level: level, charging: power.chargingAt != nil)
                                             Text("\(level)%").font(.subheadline.monospacedDigit())
                                         }.foregroundStyle(Palette.soft).fixedSize()
                                             .accessibilityElement(children: .combine)
-                                            .accessibilityLabel("Battery \(level) percent")
+                                            .accessibilityLabel("Battery \(level) percent" + (power.chargingAt == nil ? "" : ", charging"))
                                     }
                                 }
                             }.padding(.vertical, 6)

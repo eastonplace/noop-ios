@@ -28,13 +28,16 @@ enum SampleData {
         }
         if try await source.data(in: "preview", for: tag) != nil { return }
         if withRun, previous == nil { try await source.set(Data([1]), in: "preview", for: "prepare-plans") }
-        if state == "power" {
+        if state == "power" || state == "charging" || state == "attached" {
             let cycle = (0...336).map { slot -> SensorSample in
                 let minutes = (slot - 336) * 30
-                let charging = (181...184).contains(slot)
+                let topUp = state == "charging" && slot >= 335
+                let charging = (181...184).contains(slot) || topUp
                 let level: Double
-                if slot <= 180 { level = 87 - 0.37 * Double(slot) }
+                if topUp { level = slot == 335 ? 57 : 68 }
+                else if slot <= 180 { level = 87 - 0.37 * Double(slot) }
                 else if charging { level = 20 + Double(slot - 180) * 20 }
+                else if state == "attached" { level = 100 - 32 * Double(slot - 184) / 152 }
                 else { level = 100 - 0.35 * Double(slot - 184) + 0.5 * sin(Double(slot) / 9) }
                 return SensorSample(.battery, at: now.addingTimeInterval(Double(minutes) * 60),
                                     value: level.rounded(), tertiary: charging ? 1 : 0, transport: "event")

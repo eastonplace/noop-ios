@@ -829,7 +829,7 @@ final class Hub {
                     await alerts.summary(data, active: training.isActive, options: options)
                 }
             }
-        case .issue, .discovered, .syncFailed: break
+        case .issue, .discovered, .syncFailed, .powerChanged: break
         }
     }
 

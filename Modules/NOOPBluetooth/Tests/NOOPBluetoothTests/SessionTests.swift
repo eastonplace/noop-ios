@@ -1113,7 +1113,8 @@ struct SessionTests {
                 r.notify(Wire.encode(family, payload))
             }
             edge(21, 1_799_999_990)
-            #expect(f.client.isCharging == (family == .whoop5 ? true : nil))
+            #expect(f.client.isCharging == nil)
+            #expect((f.client.power.pack != nil) == (family == .whoop5))
             edge(7, 1_799_999_992)
             edge(8, 1_799_999_991)
             #expect(f.client.isCharging == true)
@@ -1234,6 +1235,9 @@ struct SessionTests {
         #expect(client.maintenanceDeadline(c, at: t) == t.advanced(by: .seconds(1500)))
         var charging: [UInt8] = [48, 0, 21, 0]
         charging.appendLE(1_800_000_000)
+        f.radio.notify(Wire.encode(f.family, charging))
+        #expect(client.maintenanceDeadline(c, at: t) == t.advanced(by: .seconds(1500)))
+        charging[2] = 7
         f.radio.notify(Wire.encode(f.family, charging))
         #expect(client.maintenanceDeadline(c, at: t) == t)
         client.maintain(c)

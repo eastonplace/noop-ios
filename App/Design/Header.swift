@@ -1,5 +1,6 @@
 import SwiftUI
 import NOOPLogic
+import NOOPBluetooth
 
 struct DayHeader: View {
     @Environment(Hub.self) private var hub
@@ -140,17 +141,46 @@ struct Portrait: View {
 /// header and the device page should lose the live label at the same time.
 struct FreshBattery<Content: View>: View {
     let wrist: Wrist
-    @ViewBuilder var content: (Int?) -> Content
+    @ViewBuilder var content: (Int?, StrapPower) -> Content
 
     var body: some View {
-        if let stamp = wrist.batteryAt, wrist.bandLevel(at: Date()) != nil {
-            // Redraw only for the reading and its expiry, with no repeating timer.
-            TimelineView(.explicit([stamp, stamp.addingTimeInterval(BandBattery.lifetime)])) { context in
-                content(wrist.bandLevel(at: max(context.date, Date())))
-            }
-        } else {
-            content(nil)
+        let power = wrist.power
+        let deadlines = [
+            wrist.batteryAt?.addingTimeInterval(BandBattery.lifetime),
+            power.chargingAt?.addingTimeInterval(StrapPower.lifetime),
+            power.pack?.observedAt.addingTimeInterval(StrapPower.lifetime)
+        ].compactMap { $0 }.sorted()
+        // One redraw at each expiry. No recurring timer or radio read.
+        TimelineView(.explicit([Date.distantPast] + deadlines)) { context in
+            let now = max(context.date, Date())
+            content(wrist.bandLevel(at: now), power.fresh(at: now))
         }
+    }
+}
+
+struct StrapGauge: View {
+    let level: Int
+    let charging: Bool
+    var body: some View {
+        ChargeLevel(level: level)
+            .frame(width: 23, height: 11)
+            .overlay {
+                if charging {
+                    Canvas { context, _ in
+                        var bolt = Path()
+                        bolt.move(to: .init(x: 13, y: 1))
+                        bolt.addLine(to: .init(x: 6, y: 9))
+                        bolt.addLine(to: .init(x: 10, y: 9))
+                        bolt.addLine(to: .init(x: 8, y: 16))
+                        bolt.addLine(to: .init(x: 15, y: 7))
+                        bolt.addLine(to: .init(x: 11, y: 7))
+                        bolt.closeSubpath()
+                        context.stroke(bolt, with: .color(Palette.canvas), style: .init(lineWidth: 2, lineJoin: .round))
+                        context.fill(bolt, with: .color(Palette.ink))
+                    }.frame(width: 23, height: 17)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -158,12 +188,12 @@ private struct BatteryStatus: View {
     @Environment(Hub.self) private var hub
     let tab: SectionTab
     var body: some View {
-        FreshBattery(wrist: hub.wrist) { level in
-            status(hub.wrist, value: level)
+        FreshBattery(wrist: hub.wrist) { level, power in
+            status(hub.wrist, value: level, charging: power.chargingAt != nil)
         }
     }
 
-    private func status(_ wrist: Wrist, value: Int?) -> some View {
+    private func status(_ wrist: Wrist, value: Int?, charging: Bool) -> some View {
         let available = wrist.connected
         let working = (wrist.busy || hub.manualSync != nil || hub.refreshing) &&
             hub.tab == tab && hub.panel == nil && !hub.training.isPresented
@@ -172,7 +202,7 @@ private struct BatteryStatus: View {
                 if value != nil || wrist.paired {
                     SyncIndicator(active: working) {
                         if let value {
-                            ChargeLevel(level: value).frame(width: 23, height: 11)
+                            StrapGauge(level: value, charging: charging)
                                 .foregroundStyle(available ? (value <= 15 ? Palette.orange : Palette.ink) : Palette.soft)
                         } else {
                             Circle().fill(available ? Palette.soft : Palette.orange).frame(width: 6, height: 6)
@@ -194,7 +224,7 @@ private struct BatteryStatus: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel("WHOOP, \(wrist.state)" + (value.map { ", battery \($0) percent" } ?? ""))
+        .accessibilityLabel("WHOOP, \(wrist.state)" + (value.map { ", battery \($0) percent" } ?? "") + (charging ? ", charging" : ""))
         .accessibilityValue(hub.manualSync?.progress ?? (hub.refreshing ? "Refreshing readings" : ""))
         .accessibilityHint("Opens device and sync details")
         .accessibilityIdentifier("app.battery")
