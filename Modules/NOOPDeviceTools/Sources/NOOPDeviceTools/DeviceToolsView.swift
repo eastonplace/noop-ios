@@ -65,7 +65,9 @@ struct ToolActionStyle: ButtonStyle {
                     Text(tools.status.rawValue).foregroundStyle(tools.verified ? Color.white : Ink.soft)
                 }
                 if let level = tools.battery { LabeledContent("Battery", value: "\(level)%") }
-                if tools.verified {
+                if tools.verified && tools.paused {
+                    LabeledContent("Live heart rate", value: "Using history")
+                } else if tools.verified {
                     TimelineView(.periodic(from: .now, by: 5)) { context in
                         VStack(spacing: 10) {
                             LabeledContent("Heart rate", value: reading(tools.lastPulse, at: context.date))
@@ -94,6 +96,19 @@ struct ToolActionStyle: ButtonStyle {
             }.listRowBackground(Ink.canvas)
 
             if historyEnabled {
+                if tools.family != .whoop4 {
+                    Section {
+                        Toggle("Always Live", isOn: $tools.policy.alwaysLive)
+                            .accessibilityIdentifier("device.alwaysLive")
+                    } header: {
+                        Text("Heart rate · WHOOP 5.0 / MG").font(.subheadline.weight(.medium)).textCase(nil)
+                    } footer: {
+                        Text(tools.alwaysLive
+                             ? "Request live heart rate whenever connected. This may use more battery."
+                             : "Automatic. NOOP can pause live readings when history sync is reliable. Open Heart rate or start a workout to go live.")
+                            .toolsNote()
+                    }.listRowBackground(Ink.canvas)
+                }
                 Section {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Usual interval")

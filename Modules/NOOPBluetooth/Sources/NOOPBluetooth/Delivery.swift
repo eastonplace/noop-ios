@@ -39,10 +39,12 @@ extension StrapClient {
                     // Preserve every event in its block. Only WHOOP 4 battery
                     // events also qualify for the independently fresh gauge.
                     if family == .whoop4, bytes[family.headerSize + 2] == 3 {
-                        event(c, device, bytes)
+                        event(c, device, bytes, channel: channel)
                     }
                     offload(c, bytes)
-                } else { event(c, device, bytes) }
+                } else {
+                    event(c, device, bytes, channel: channel)
+                }
             case 47, 49, 56: offload(c, bytes)
             default:
                 if c.history?.startMarker != nil {
@@ -81,10 +83,15 @@ extension StrapClient {
         if maintenanceSeconds(c) != previous { scheduleMaintenance(c) }
     }
 
-    private func event(_ c: Connection, _ device: StrapDevice, _ bytes: [UInt8]) {
+    private func event(_ c: Connection, _ device: StrapDevice, _ bytes: [UInt8], channel: UInt8) {
         let h = device.family.headerSize, end = bytes.count - 4
         guard h + 8 <= end else { return }
         let code = bytes[h + 2], time = bytes.word(h + 4)
+        if code == 96 || code == 98 {
+            guard device.family == .whoop5, channel == 4, bytes[h + 3] == 0, h + 12 <= end,
+                  bytes.short(h + 10) <= end - h - 12,
+                  c.heart.requested != nil, c.heart.accepted else { return }
+        }
         let date = Date(timeIntervalSince1970: Double(time))
         let received = now()
         guard abs(received.timeIntervalSince(date)) <= 45, (c.lastEvent[code] ?? 0) < time else { return }
@@ -110,6 +117,10 @@ extension StrapClient {
             var sample = StrapSample(deviceID: device.id, family: device.family, transport: .event, date: date)
             sample.worn = code == 9
             live(c, sample)
+        case 96: heartPrompt(c)
+        case 98:
+            c.heart.rejected = true
+            reconcileHeart(c)
         case 14: stream.yield(.tap(c.id, date))
         case 57: stream.yield(.alarm(c.id, .fired(date)))
         default: break
@@ -119,6 +130,7 @@ extension StrapClient {
     private func live(_ c: Connection, _ sample: StrapSample) {
         if let worn = sample.worn { c.worn = worn }
         if sample.bpm != nil && sample.worn != false {
+            ledger.pulse()
             c.latestPulse = sample.date
             c.lastLive = .now
             if sample.transport == .realtime { c.realtimeAt = c.lastLive }
@@ -174,6 +186,10 @@ extension StrapClient {
                     // connection to the same device cannot inherit its callbacks.
                     if self.current?.link == run.link { self.onLiveCommit?(first.deviceID) }
                 } catch {
+                    if let c = self.ready, c.link == run.link {
+                        c.heart.rejected = true
+                        self.reconcileHeart(c)
+                    }
                     if self.current?.link == run.link {
                         self.issue("A live reading couldn’t be saved. Check available iPhone storage.")
                     }

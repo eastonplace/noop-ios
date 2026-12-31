@@ -118,7 +118,7 @@ private struct HeartChart: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Open heart rate")
+                    .accessibilityHint(hub.dashboard.current ? "Open live heart rate" : "Open heart rate")
                     .accessibilityIdentifier("today.heartReading")
                     if inline { statistics(stacked: true) }
                 }
@@ -164,7 +164,8 @@ private struct HeartValue: View {
 
     var body: some View {
         if selected == nil, hub.wrist.connected, hub.dashboard.current, hub.foreground, !hub.training.isPresented,
-           detail ? hub.panel == .measure(.heartRate) : (hub.tab == .today && hub.panel == nil),
+           detail ? hub.panel == .measure(.heartRate) :
+              (hub.tab == .today && hub.panel == nil && (hub.wrist.tools.alwaysLive || !hub.historyEnabled || latest == nil)),
            let expiry = hub.wrist.heart.expiresAt, expiry > Date() {
             // Observation updates on arrival. The single tick only retires a
             // silent feed. A previous timeline tick can predate the new BPM.
@@ -192,8 +193,20 @@ private struct HeartValue: View {
                     Text("Live").foregroundStyle(Palette.ink)
                 }
             } else if let stamp = (selected ?? latest)?.at {
-                Text(stamp, format: .dateTime.hour().minute())
-                    .lineLimit(1).monospacedDigit().fixedSize(horizontal: true, vertical: false)
+                if selected == nil && hub.dashboard.current && stamp <= Date() {
+                    TimelineView(.periodic(from: stamp, by: 60)) { tick in
+                        let minutes = max(0, Int(tick.date.timeIntervalSince(stamp) / 60))
+                        if minutes == 0 {
+                            Text("Just now")
+                        } else if minutes < 60 {
+                            Text("\(minutes) min ago").monospacedDigit()
+                        } else {
+                            Text(stamp, format: .dateTime.hour().minute()).monospacedDigit()
+                        }
+                    }
+                } else {
+                    Text(stamp, format: .dateTime.hour().minute()).monospacedDigit()
+                }
             }
         }
         .font(.caption).foregroundStyle(Palette.soft)

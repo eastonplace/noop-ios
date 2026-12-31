@@ -71,9 +71,7 @@ extension SourceSession {
                 let key = Instant(transport: origin, date: at)
                 var ordinal = nextOrdinal[key, default: 0]
                 for rr in sample.rr {
-                    let suspect = sample.family == .whoop5 && rr == 500 &&
-                        (sample.transport == .historical || sample.transport == .standard) &&
-                        sample.bpm.map { (1..<100).contains($0) } == true
+                    let suspect = sample.suspectBeat(rr)
                     rows.append(SensorSample(.rr, at: at, value: Double(rr), ordinal: ordinal,
                                              transport: origin, suspect: suspect ? true : nil))
                     ordinal += 1

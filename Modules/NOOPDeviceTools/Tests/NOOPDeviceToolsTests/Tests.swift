@@ -122,10 +122,14 @@ struct ReportTests {
         let tools = DeviceTools(defaults: defaults)
         #expect(tools.backgroundMinutes == 60)
         #expect(tools.policy.threshold == 25)
+        #expect(!tools.alwaysLive)
+        tools.policy.alwaysLive = true
+        #expect(DeviceTools(defaults: defaults).alwaysLive)
         tools.policy.hourly = false
         tools.policy.minutes = 30
         #expect(SyncPolicy(defaults: defaults).backgroundMinutes(battery: 26) == 30)
         #expect(SyncPolicy(defaults: defaults).backgroundMinutes(battery: 25) == 45)
+        #expect(SyncPolicy(defaults: defaults).alwaysLive)
         tools.begin()
         #expect(!tools.running && tools.result == nil && tools.problem != nil)
         tools.stop()

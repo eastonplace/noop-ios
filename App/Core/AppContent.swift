@@ -63,6 +63,7 @@ struct AppContent: View {
                     .onChange(of: hub.canOpenEditorLink) { _, canOpen in
                         if canOpen { hub.resolveEditorLink() }
                     }
+                    .onChange(of: hub.needsLiveHeart, initial: true) { _, _ in hub.wrist.radio?.refreshHeartDemand() }
                     .onChange(of: hub.panel) { _, next in if next != nil { hub.alerts.interacted() } }
                     .onChange(of: hub.preferences.value.live) { old, new in
                         if (!old.heart && new.heart) || (!old.lift && new.lift) || (!old.workout && new.workout) {

@@ -4,6 +4,14 @@ NOOP is an independent iPhone project for a WHOOP strap you own. It calculates f
 estimates on the phone. It has no affiliation with WHOOP. Earlier entries describe the
 products and supported configurations at the time. See [this fork’s releases](https://github.com/eastonplace/noop-ios/releases).
 
+## 3.6.0
+
+Build 266.
+
+- Today shows the age of the latest saved heart rate. Open Heart rate for live readings.
+- Automatic mode can pause the live stream on WHOOP 5.0 and MG after verified history and sync prompts. Workouts stay live. Choose Always Live in Power & diagnostics to keep streaming.
+- See estimated remaining time after a day of gradual discharge and check observed live time in Bluetooth activity.
+
 ## 3.5.0
 
 The medium Today widget centers Recovery, shows Sleep and progress toward the daily Strain target,

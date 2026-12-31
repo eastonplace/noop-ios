@@ -28,6 +28,7 @@ private func trace(step: Int, from first: Int = -48) -> [BatteryUse.Reading] {
         #expect(report.chart.last?.percent == 60)
         #expect(report.chart.count <= 97)
         #expect(report.recent?.pointsPerDay == 8)
+        #expect(report.remainingDays == 7.5)
         #expect(report.previous?.pointsPerDay == 12)
         #expect(report.recent?.seconds == 86_400)
         #expect(report.recent?.start.id == report.previous?.end.id)
@@ -66,6 +67,7 @@ private func trace(step: Int, from first: Int = -48) -> [BatteryUse.Reading] {
                     reading(-12, 65), reading(-12, 64, charging: 1)] {
         let blocked = history(rows + [barrier])
         #expect(blocked?.recent == nil)
+        #expect(blocked?.remainingDays == nil)
         #expect(blocked?.chart.first?.segment != blocked?.chart.last?.segment)
     }
     let gap = rows.filter { $0.date != now.addingTimeInterval(-3600) }
@@ -82,6 +84,7 @@ private func trace(step: Int, from first: Int = -48) -> [BatteryUse.Reading] {
     let foreign = [reading(0, 99, source: "second"), reading(-20, 70, via: "bluetooth")]
     let clean = try #require(history(old + foreign))
     #expect(clean.legacy)
+    #expect(clean.remainingDays == nil)
     #expect(clean.chart.last?.percent == 45.5)
     let native = try #require(history(old + foreign + [reading(0, 20)]))
     #expect(!native.legacy)
@@ -102,6 +105,7 @@ private func trace(step: Int, from first: Int = -48) -> [BatteryUse.Reading] {
     #expect(history(unmatched)?.previous == nil)
     let stale = rows.map { reading($0.date.timeIntervalSince(now) / 3600 - 2, $0.percent) }
     #expect(history(stale)?.recent == nil)
+    #expect(history(stale)?.remainingDays == nil)
 }
 
 @Test func batteryCadenceChangesAndHiddenShortChargeAreHandledBeforeChartBinning() throws {

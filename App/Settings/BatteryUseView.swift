@@ -36,6 +36,7 @@ struct BatteryUseView: View {
     let session: SourceSession
     @Environment(Hub.self) private var hub
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .largeTitle) private var levelSize = 52.0
     @State private var result: BatteryUse?
     @State private var loading = true
@@ -115,6 +116,14 @@ struct BatteryUseView: View {
                                 rate("Previous", previous)
                             }
                         }
+                        if let days = data.remainingDays {
+                            FlexibleRow(spacing: 6) {
+                                Text("Estimated time left").frame(maxWidth: .infinity, alignment: .leading)
+                                Text(days < 1 ? "Under a day" : "About \(Int(days.rounded())) \(days < 1.5 ? "day" : "days")")
+                                    .monospacedDigit().foregroundStyle(Palette.soft)
+                            }.accessibilityElement(children: .combine)
+                            SettingsHint("Based on the last reading and the past day’s rate.")
+                        }
                         if data.previous == nil {
                             SettingsHint("A comparison needs another full day immediately before this one.")
                         }
@@ -187,7 +196,7 @@ struct BatteryUseView: View {
                 }
             }
             .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: 2)) { _ in
+                AxisMarks(values: .stride(by: .day, count: type.isAccessibilitySize ? 4 : 2)) { _ in
                     AxisValueLabel(format: .dateTime.month(.abbreviated).day())
                         .foregroundStyle(Palette.soft)
                 }

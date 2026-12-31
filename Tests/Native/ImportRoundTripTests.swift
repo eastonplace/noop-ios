@@ -29,6 +29,34 @@ struct ImportRoundTripTests {
         return hub
     }
 
+    @Test func liveDemandFollowsOnlyCurrentDayViewsAndActiveSessions() async throws {
+        defer { cleanup() }
+        let store = try HealthStore.openSelected(under: root)
+        let owner = Source(id: "owner", model: "WHOOP 5.0", peripheralID: UUID())
+        let session = try await SourceSession.activate(owner, in: store)
+        let hub = try await bind(session)
+        hub.beginJob()
+        defer { hub.setForeground(false); hub.finishJob() }
+        hub.setForeground(true)
+        hub.panel = nil
+        #expect(!hub.needsLiveHeart)
+        hub.panel = .measure(.heartRate)
+        #expect(hub.needsLiveHeart)
+        hub.setForeground(false)
+        #expect(!hub.needsLiveHeart)
+        hub.setForeground(true)
+        hub.panel = .measure(.stress)
+        #expect(hub.needsLiveHeart)
+        hub.dashboard.select(hub.clock.shifted(.now, by: -1), source: nil, tiles: [])
+        #expect(!hub.needsLiveHeart)
+        hub.panel = .measure(.heartRate)
+        #expect(!hub.needsLiveHeart)
+        hub.panel = .breathe
+        #expect(hub.needsLiveHeart)
+        hub.panel = nil
+        #expect(!hub.needsLiveHeart)
+    }
+
     @Test func anUnboundHistoryCanBeReopenedWithoutPairingOrMerging() async throws {
         defer { cleanup() }
         let store = try HealthStore.openSelected(under: root)

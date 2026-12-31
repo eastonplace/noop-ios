@@ -17,6 +17,8 @@ public struct StrapWorkload: Sendable, Equatable {
     public internal(set) var standardBytes = 0
     public internal(set) var batteryReads = 0
     public internal(set) var realtimeRequests = 0
+    public internal(set) var syncPrompts = 0
+    public internal(set) var streamingSeconds = 0
     public internal(set) var syncStarts = 0
     public internal(set) var syncCompletions = 0
     public internal(set) var syncFailures = 0
@@ -35,6 +37,19 @@ struct WorkloadLedger {
     private var phase: Phase
     private var connected = Duration.zero
     private var syncing = Duration.zero
+    private var streaming = Duration.zero
+    private var lastPulse: ContinuousClock.Instant?
+
+    // Measure observed traffic, not requested time. Never bridge a missing feed,
+    // double-count overlapping channels, or infer a stream while disconnected.
+    mutating func pulse(at instant: ContinuousClock.Instant = .now) {
+        guard phase != .offline else { return }
+        if let lastPulse {
+            let gap = lastPulse.duration(to: instant)
+            if gap > .zero && gap <= .seconds(3) { streaming += gap }
+        }
+        lastPulse = instant
+    }
 
     init(_ phase: Phase = .offline, at instant: ContinuousClock.Instant = .now) {
         start = instant
@@ -46,12 +61,14 @@ struct WorkloadLedger {
         if phase != .offline { connected += delta }
         if phase == .syncing { syncing += delta }
         last = instant
+        if next == .offline { lastPulse = nil }
         phase = next
     }
     func snapshot(at instant: ContinuousClock.Instant = .now) -> StrapWorkload {
         var copy = self
         copy.enter(.offline, at: instant)
         var result = counts
+        result.streamingSeconds = Int(streaming.components.seconds)
         result.elapsedSeconds = Int(start.duration(to: instant).components.seconds)
         result.connectedSeconds = Int(copy.connected.components.seconds)
         result.syncingSeconds = Int(copy.syncing.components.seconds)

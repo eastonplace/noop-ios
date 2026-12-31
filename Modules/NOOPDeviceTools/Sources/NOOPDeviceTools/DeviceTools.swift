@@ -9,12 +9,14 @@ extension SyncPolicy {
                   hourly: defaults.bool(forKey: "noopLowRefresh"),
                   threshold: defaults.integer(forKey: "noopPowerSavingBatteryPct"),
                   minutes: defaults.integer(forKey: "noop3.backgroundMinutes"))
+        alwaysLive = defaults.bool(forKey: "noop3.alwaysLive")
     }
 
     func persist(_ defaults: UserDefaults) {
         defaults.set(powerSaving, forKey: "noopPowerSaving")
         defaults.set(hourly, forKey: "noopLowRefresh")
         defaults.set(threshold, forKey: "noopPowerSavingBatteryPct")
+        defaults.set(alwaysLive, forKey: "noop3.alwaysLive")
         defaults.set(minutes, forKey: "noop3.backgroundMinutes")
     }
 }
@@ -119,6 +121,9 @@ public final class DeviceTools {
     private(set) var problem: String?
 
     public var backgroundMinutes: Int { policy.backgroundMinutes(battery: battery) }
+    public var alwaysLive: Bool { policy.alwaysLive }
+    var paused: Bool { client?.signal.paused == true }
+
     var policy: SyncPolicy {
         didSet {
             guard policy != oldValue else { return }
@@ -247,6 +252,7 @@ public final class DeviceTools {
         started = .now
         active = SpotCheck(device: owner, start: Date())
         running = true
+        client?.setSpotCheck(true)
     }
 
     func tick() {
@@ -265,6 +271,7 @@ public final class DeviceTools {
     func cancel(_ reason: String? = nil) {
         started = nil
         active = nil
+        if running { client?.setSpotCheck(false) }
         running = false
         remaining = SpotCheck.seconds
         count = 0

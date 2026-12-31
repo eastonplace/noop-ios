@@ -147,6 +147,28 @@ final class SharingTests: XCTestCase {
         XCTAssertTrue(disconnect.waitForExistence(timeout: 8))
     }
 
+    @MainActor func testLargeAutomaticHeartSettings() {
+        let app = sample("power", ["--demo-screen", "device", "-UIPreferredContentSizeCategoryName",
+                                   "UICTContentSizeCategoryAccessibilityL"])
+        defer { app.terminate() }
+        let link = app.buttons["device.batteryUse"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 35))
+        reveal(link, in: app)
+        link.tap()
+        let estimate = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Estimated time left")).firstMatch
+        reveal(estimate, in: app)
+        capture(app, "large-battery-history")
+        app.buttons["Back"].firstMatch.tap()
+        let settings = app.buttons["device.power"]
+        reveal(settings, in: app)
+        settings.tap()
+        let live = app.switches["device.alwaysLive"].firstMatch
+        reveal(live, in: app)
+        XCTAssertGreaterThanOrEqual(live.frame.height, 44)
+        capture(app, "large-automatic-heart-rate")
+    }
+
     @MainActor func testBatteryHistoryShowsTwoMeasuredDaysAndLocalActivity() {
         let app = sample("power", ["--demo-screen", "device"])
         defer { app.terminate() }
@@ -154,7 +176,7 @@ final class SharingTests: XCTestCase {
         XCTAssertTrue(link.waitForExistence(timeout: 35))
         link.tap()
         XCTAssertTrue(app.staticTexts["Last 7 days"].waitForExistence(timeout: 12))
-        for label in ["Latest", "Previous"] {
+        for label in ["Latest", "Previous", "Estimated time left"] {
             let predicate = NSPredicate(format: "label BEGINSWITH %@", label)
             XCTAssertTrue(app.descendants(matching: .any).matching(predicate).firstMatch.exists)
         }
@@ -165,6 +187,15 @@ final class SharingTests: XCTestCase {
         settings.tap()
         let radio = app.buttons["device.radio"]
         XCTAssertTrue(radio.waitForExistence(timeout: 8))
+        let live = app.switches["device.alwaysLive"].firstMatch
+        XCTAssertTrue(live.waitForExistence(timeout: 8))
+        capture(app, "automatic-heart-rate")
+        XCTAssertEqual(live.value as? String, "0")
+        let thumb = live.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5))
+        thumb.tap()
+        XCTAssertEqual(live.value as? String, "1")
+        thumb.tap()
+        XCTAssertEqual(live.value as? String, "0")
         radio.tap()
         XCTAssertTrue(app.navigationBars["Bluetooth activity"].waitForExistence(timeout: 8))
         capture(app, "bluetooth-activity")

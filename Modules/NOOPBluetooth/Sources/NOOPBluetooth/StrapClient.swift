@@ -43,6 +43,8 @@ public final class StrapClient {
     var current: Connection?
     var background = false
     var workout = false
+    var spotCheck = false
+    public var requiresLiveHeart: (@MainActor () -> Bool)?
     private(set) var historyHeld = false
     var syncPolicy = SyncPolicy()
     var broadcast: (UUID, Bool)?
@@ -203,6 +205,7 @@ public final class StrapClient {
     public func holdAutomaticHistory(_ value: Bool) {
         guard allowsHistory, historyHeld != value else { return }
         historyHeld = value
+        refreshHeartDemand()
         guard let c = ready else { return }
         if value {
             c.autoSync?.cancel()
@@ -288,6 +291,7 @@ public final class StrapClient {
     public func setWorkout(_ active: Bool) {
         guard workout != active else { return }
         workout = active
+        refreshHeartDemand()
         guard let c = ready else { return }
         scheduleMaintenance(c)
         if active {
@@ -302,6 +306,7 @@ public final class StrapClient {
     public func setBackground(_ value: Bool) {
         guard background != value else { return }
         background = value
+        refreshHeartDemand()
         if value { stopScanning() }
         if let c = ready {
             if let transfer = c.history, transfer.requested { monitor(c, transfer) }
@@ -342,6 +347,7 @@ public final class StrapClient {
         reconnect = nil
         broadcastStatus.update(.unknown)
         signal.state = .monitoring
+        signal.paused = false
         if let c = current {
             ledger.enter(.offline)
             current = nil
@@ -474,6 +480,7 @@ public final class StrapClient {
                 ledger.counts.standardValues += 1
                 ledger.counts.standardBytes += value.count
             }
+            if c.heart.paused && !c.heart.timely(at: .now) { reconcileHeart(c) }
             receive(c, device, channel, value)
         case .batteryRead(let link):
             guard ready?.link == link else { return }
@@ -537,7 +544,8 @@ public final class StrapClient {
         let instant = ContinuousClock.now
         let interval = Duration.seconds(maintenanceSeconds(c))
         if instant >= c.batteryAnchor.advanced(by: interval), !c.contains(.battery) { refreshBattery() }
-        if c.lastLive.duration(to: instant) > .seconds(30), !c.contains(.realtime(true)),
+        reconcileHeart(c, at: instant)
+        if !c.heart.paused, c.lastLive.duration(to: instant) > .seconds(30), !c.contains(.realtime(true)),
            c.lastRearm.map({ $0.duration(to: instant) >= .seconds(30) }) ?? true {
             c.lastRearm = instant
             enqueue(c, [.realtime(true)])
@@ -599,6 +607,8 @@ final class Connection {
     var proofATT = false, proofResponse = false
     var deadline: Task<Void, Never>?
     var signalTimer: Task<Void, Never>?
+    var promptTimer: Task<Void, Never>?
+    var resumeTimer: Task<Void, Never>?
     var maintenance: Task<Void, Never>?
     var autoSync: Task<Void, Never>?
     var writeTimeout: Task<Void, Never>?
@@ -615,6 +625,7 @@ final class Connection {
     var history: Offload?
     var needsInitialSync = true
     var historyAttempts = 0
+    var heart = AdaptiveHeart()
     var newestConfirmed: Date?
     var emptyTransfers = 0
     var level: Int?
@@ -645,7 +656,7 @@ final class Connection {
         writing?.command == cmd || queue.contains { $0.command == cmd }
     }
     func cancelTimers() {
-        for task in [deadline, signalTimer, maintenance, autoSync, writeTimeout, sendDelay, alarmTimeout, historyTimeout, rangeTimeout] {
+        for task in [deadline, signalTimer, promptTimer, resumeTimer, maintenance, autoSync, writeTimeout, sendDelay, alarmTimeout, historyTimeout, rangeTimeout] {
             task?.cancel()
         }
     }

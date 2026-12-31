@@ -4,7 +4,7 @@ import Foundation
 /// some numeric commands but not their contracts (notably haptics and clocks).
 enum Command: Equatable {
     case handshake, proof, clock, legacyClock, readClock, battery, range, history
-    case stopRaw, realtime(Bool), acknowledge(Data), broadcast(Bool)
+    case syncPrompt, stopRaw, realtime(Bool), acknowledge(Data), broadcast(Bool)
     case zone(top: Bool)
     case buzz, legacyBuzz, alarm(UInt32?), readAlarm
 
@@ -22,6 +22,11 @@ enum Command: Equatable {
             if self == .legacyClock { payload.append(0) }
             return (four ? 10 : 146, payload)
         case .readClock: return four ? (11, [0]) : (147, [1])
+        case .syncPrompt:
+            // Gen 5 timed sync notifications. Revision 2, two little-endian UInt16s.
+            let interval = AdaptiveHeart.interval, duration = AdaptiveHeart.lifetime
+            return (96, [2, UInt8(interval & 255), UInt8(interval >> 8),
+                         UInt8(duration & 255), UInt8(duration >> 8)])
         case .stopRaw: return (63, [0])
         case .battery: return (26, [0])
         case .range: return (34, [0])
