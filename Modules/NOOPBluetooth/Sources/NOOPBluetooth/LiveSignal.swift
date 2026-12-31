@@ -6,6 +6,7 @@ import Observation
 @MainActor @Observable
 public final class LiveSignal {
     public enum State: Sendable { case monitoring, silent, requesting }
+    public internal(set) var paused = false
     public internal(set) var state: State = .monitoring
 }
 
@@ -13,7 +14,7 @@ extension StrapClient {
     /// Schedule one monotonic deadline. Live readings move the reference
     /// instant without cancelling and recreating tasks at sensor frequency.
     func checkSignal(_ c: Connection, at instant: ContinuousClock.Instant) {
-        guard ready === c, let device = c.device else { return }
+        guard ready === c, !c.heart.paused, let device = c.device else { return }
         c.signalTimer?.cancel()
         let threshold: Duration = device.family == .whoop4 ? .seconds(120) : .seconds(600)
         let deadline = c.lastLive.advanced(by: threshold)

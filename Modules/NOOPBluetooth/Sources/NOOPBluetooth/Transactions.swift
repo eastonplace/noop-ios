@@ -52,6 +52,16 @@ extension StrapClient {
             case (.bonding, .handshake), (.proving, .proof), (.ready, _): break
             default: continue
             }
+            if request.command == .syncPrompt {
+                guard adaptiveCandidate(c), c.history == nil else { continue }
+                c.heart.requested = .now
+            }
+            if request.command == .realtime(false) && (!c.heart.paused || !adaptiveCandidate(c) || !c.heart.timely(at: .now) || c.history != nil) {
+                c.heart.paused = false
+                signal.paused = false
+                checkSignal(c, at: .now)
+                continue
+            }
             let seconds = now().timeIntervalSince1970
             guard seconds.isFinite, seconds >= 1_700_000_000, seconds <= Double(UInt32.max) else {
                 fail(c, "Check iPhone date and time before syncing.")
@@ -74,7 +84,7 @@ extension StrapClient {
             if request.command == .history { c.history?.startedOnWire = true }
             c.writing = request
             switch request.command {
-            case .proof, .range, .battery, .readAlarm, .readClock, .broadcast, .alarm:
+            case .syncPrompt, .proof, .range, .battery, .readAlarm, .readClock, .broadcast, .alarm:
                 c.waiting[command.id] = request
             default: break
             }
@@ -107,6 +117,11 @@ extension StrapClient {
         case .proof:
             c.proofATT = true
             authorize(c)
+        case .realtime(true) where c.heart.checkResume:
+            c.heart.checkResume = false
+            c.resumeTimer = later(5) { [weak c] client in
+                if let c { client.checkResume(c, sent: request.sent) }
+            }
         case .acknowledge:
             if let transfer = c.history, request.transferID == transfer.id { acknowledged(c, transfer) }
         case .range:
@@ -182,6 +197,11 @@ extension StrapClient {
         if result == 2 { return } // pending, including revision-1 GET_HELLO
         c.waiting[cmd] = nil
         let payload = Array(bytes[h + 5..<end])
+        if req.command == .syncPrompt {
+            c.heart.accepted = result == 1
+            if result != 1 { c.heart.rejected = true }
+            return
+        }
         if req.command == .proof {
             guard c.phase == .proving, family == .whoop5 else { return }
             guard result == 1, payload.count >= 107, payload.first == 1,

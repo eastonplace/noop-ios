@@ -113,6 +113,13 @@ public struct StrapSample: Sendable, Equatable, Codable {
     public internal(set) var recordIndex: UInt32?
     public internal(set) var layout: UInt8?
 
+    /// WHOOP 5 can send 500 ms placeholders even when the pulse is below 100.
+    public func suspectBeat(_ milliseconds: Int) -> Bool {
+        family == .whoop5 && milliseconds == 500 &&
+            (transport == .historical || transport == .standard) &&
+            bpm.map { (1..<100).contains($0) } == true
+    }
+
     public init(deviceID: UUID, family: StrapFamily, transport: Transport, date: Date) {
         self.deviceID = deviceID
         self.family = family

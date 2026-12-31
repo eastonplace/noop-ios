@@ -18,8 +18,9 @@ final class Offload {
     var repetitions = 0
     var confirmed = Set<Data>()
     var sampleCount = 0
+    var coverage = PulseCoverage()
     var latestSample: Date?
-    var committing: (count: Int, latest: Date?)?
+    var committing: (count: Int, latest: Date?, coverage: PulseCoverage)?
 
     // Large WHOOP 4 live bursts can leave long gaps between genuine blocks.
     // Live traffic and END retries must not extend this idle deadline.
@@ -98,6 +99,8 @@ extension StrapClient {
         if ackOnWire, case .acknowledge = c.writing?.command { fail(c, failure.message); return }
         transition(.ready(device))
         c.lastFailure = .now
+        c.heart.completed(PulseCoverage(), now: now())
+        reconcileHeart(c)
         c.historyAttempts += 1
         if retry && !historyHeld && c.historyAttempts <= 2 {
             c.autoSync = later(c.historyAttempts == 1 ? 5 : 30) { [weak c] client in
@@ -183,6 +186,8 @@ extension StrapClient {
             c.emptyTransfers = transfer.sampleCount > 0 ? 0 : min(4, c.emptyTransfers + 1)
             c.lastFailure = nil
             c.lastHistory = .now
+            c.heart.completed(transfer.coverage, now: now())
+            reconcileHeart(c)
             scheduleMaintenance(c)
             transition(.ready(device))
             stream.yield(.synced(device.id, now()))
@@ -202,21 +207,24 @@ extension StrapClient {
         transfer.frames = []
         transfer.byteCount = 0
         let bounds = transfer.bounds, observed = now(), save = commit
+        let priorCoverage = transfer.coverage
         Task { [weak self, weak c, weak transfer] in
             do {
-                let (batch, latest) = await Task.detached(priority: .utility) {
+                let (batch, latest, coverage) = await Task.detached(priority: .utility) {
                     let samples = frames.compactMap {
                         Sensors.history($0, device: device, now: observed, bounds: bounds)
                     }
                     let batch = StrapBatch(deviceID: device.id, family: device.family, samples: samples,
                                            frames: frames.map { Data($0) }, historical: true,
                                            endToken: token, endTimestamp: timestamp)
-                    return (batch, samples.lazy.map(\.date).max())
+                    var coverage = priorCoverage
+                    if device.family == .whoop5 { coverage.append(samples) }
+                    return (batch, samples.lazy.map(\.date).max(), coverage)
                 }.value
                 guard let self, let c, let transfer, self.ready === c, c.history === transfer else { return }
                 try await save(batch)
                 guard self.ready === c, c.history === transfer else { return }
-                transfer.committing = (batch.samples.count, latest)
+                transfer.committing = (batch.samples.count, latest, coverage)
                 transfer.awaitingCommit = false
                 transfer.awaitingATT = true
                 transfer.lastActivity = .now
@@ -236,6 +244,7 @@ extension StrapClient {
         transfer.committing = nil
         if let token = transfer.lastToken, let saved, transfer.confirmed.insert(token).inserted {
             transfer.lastProgress = transfer.lastActivity
+            transfer.coverage = saved.coverage
             transfer.sampleCount += saved.count
             ledger.counts.acknowledgedBlocks += 1
             ledger.counts.historicalSamples += saved.count

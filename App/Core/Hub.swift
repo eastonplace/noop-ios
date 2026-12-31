@@ -263,6 +263,7 @@ final class Hub {
         wrist.bind(session, launch: launch, connect: !needsConnection && (connect ?? preferences.value.autoConnect)) { [weak self] event in
             self?.received(event)
         }
+        wrist.radio?.requiresLiveHeart = { [weak self] in self?.needsLiveHeart ?? true }
         wrist.radio?.holdAutomaticHistory(true)
         wrist.radio?.setBackground(!foreground)
         wrist.radio?.onLiveCommit = { [weak self] device in
@@ -849,6 +850,26 @@ final class Hub {
         manualSync = ManualSync(device: id, started: Date())
         updateLive()
         return true
+    }
+
+    /// Rechecked by the radio when iOS wakes it without a SwiftUI render.
+    var needsLiveHeart: Bool {
+        guard ready, !changingSource, !needsConnection, historyEnabled else { return true }
+        let policy = preferences.value.live
+        if live.showing == .heart || (policy.heart && policy.details && live.systemEnabled && live.dismissedKind != .heart) {
+            return true
+        }
+        if let next = wake.next, next.mode != .exactTime, next.date.timeIntervalSinceNow <= 3600 { return true }
+        let prompts = alerts.prompts
+        if prompts.enabled(.returned) || prompts.enabled(.patterns) || prompts.enabled(.movement) { return true }
+        guard foreground else { return false }
+        if panel == .breathe || (dashboard.current && (panel == .measure(.heartRate) || panel == .measure(.stress))) {
+            return true
+        }
+        if tab == .today, panel == nil, let id = source?.source.peripheralID {
+            return StrapTapSetting(preferences, device: id).choice != nil
+        }
+        return false
     }
 
     func updateLive() {

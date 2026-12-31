@@ -16,6 +16,21 @@ final class ShellTests: XCTestCase {
         add(shot)
     }
 
+    @MainActor func testLargeSavedHeartReading() {
+        let app = sample(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        defer { app.terminate() }
+        let heart = app.buttons["today.heartReading"].firstMatch
+        XCTAssertTrue(heart.waitForExistence(timeout: 30))
+        for _ in 0..<5 where !heart.isHittable { app.swipeUp() }
+        XCTAssertTrue(heart.isHittable)
+        XCTAssertFalse(heart.label.contains("Live"))
+        capture("large-saved-heart", app)
+        heart.tap()
+        XCTAssertTrue(app.buttons["sheet.close"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars.firstMatch.identifier.contains("Heart rate"))
+        capture("large-heart-detail", app)
+    }
+
     @MainActor func testTodayScoresAndHeartReadingOpenTheMatchingDetail() {
         let app = sample()
         defer { app.terminate() }
@@ -42,6 +57,7 @@ final class ShellTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(heart.frame.height, 44)
         heart.tap()
         XCTAssertTrue(close.waitForExistence(timeout: 10))
+        capture("heart-detail", app)
         XCTAssertTrue(app.navigationBars.firstMatch.identifier.contains("Heart rate"))
         close.tap()
         XCTAssertTrue(app.buttons["heart.range"].firstMatch.waitForExistence(timeout: 10))

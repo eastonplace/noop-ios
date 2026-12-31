@@ -15,6 +15,7 @@ struct RadioActivity: View {
                 Section {
                     LabeledContent("Time measured", value: duration(s.elapsedSeconds))
                     time("Connected", seconds: s.connectedSeconds, total: s.elapsedSeconds, color: .white)
+                    time("Live heart rate", seconds: s.streamingSeconds, total: s.elapsedSeconds, color: Ink.pulse)
                     time("Syncing history", seconds: s.syncingSeconds, total: s.elapsedSeconds, color: Ink.soft)
                     LabeledContent("Connection attempts", value: s.connectionAttempts.formatted())
                     LabeledContent("Verified links", value: s.verifiedLinks.formatted())
@@ -22,7 +23,7 @@ struct RadioActivity: View {
                 } header: {
                     Text("Connection").font(.subheadline.weight(.medium)).textCase(nil)
                 } footer: {
-                    Text("Sync time is part of connected time. Refresh reads the totals on this iPhone.").toolsNote()
+                    Text("Live time counts readings up to three seconds apart. Streaming and sync can overlap. Refresh reads totals on this iPhone.").toolsNote()
                 }.listRowBackground(Ink.canvas)
 
                 Section {
@@ -38,6 +39,8 @@ struct RadioActivity: View {
                 Section {
                     LabeledContent("Command attempts", value: s.writes.formatted())
                     LabeledContent("Live stream requests", value: s.realtimeRequests.formatted())
+                    LabeledContent("Sync prompts", value: s.syncPrompts.formatted())
+                    LabeledContent("Standard HR updates", value: s.standardValues.formatted())
                     LabeledContent("Standard battery reads", value: s.batteryReads.formatted())
                     LabeledContent("Outgoing", value: bytes(s.writtenBytes))
                     LabeledContent("Incoming", value: bytes(s.receivedBytes))

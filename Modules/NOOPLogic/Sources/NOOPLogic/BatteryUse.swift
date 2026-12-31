@@ -1,6 +1,6 @@
 import Foundation
 
-/// Observed percentage points on one WHOOP history. Never a capacity or runtime estimate.
+/// Discharge observations on one WHOOP history. Projections use only a recent, uninterrupted day.
 public struct BatteryUse: Sendable {
     public static let lookback: TimeInterval = 7 * 86_400
     public static let limit = 16_384
@@ -31,6 +31,12 @@ public struct BatteryUse: Sendable {
         public let start, end: Point
         public var seconds: TimeInterval { end.id.timeIntervalSince(start.id) }
         public var pointsPerDay: Int { Int(((start.percent - end.percent) * 86_400 / seconds).rounded()) }
+    }
+
+    /// Linear estimate from the last measured level and unrounded rate.
+    public var remainingDays: Double? {
+        guard !legacy, let recent, recent.end.percent > 0 else { return nil }
+        return recent.end.percent * recent.seconds / ((recent.start.percent - recent.end.percent) * 86_400)
     }
 
     public let asOf: Date

@@ -1,8 +1,8 @@
 import Foundation
 
-/// Background history polling only. Does not stop live readings, change strap
-/// firmware settings, or delay a user request, reconnect or a failed transfer.
+/// Background history cadence and a separate override for live capture.
 public struct SyncPolicy: Sendable, Equatable {
+    public var alwaysLive = false
     public var powerSaving: Bool
     public var hourly: Bool
     public var threshold: Int {
@@ -41,6 +41,7 @@ extension StrapClient {
     public func setSyncPolicy(_ policy: SyncPolicy) {
         guard syncPolicy != policy else { return }
         syncPolicy = policy
+        refreshHeartDemand()
         if let c = ready { scheduleMaintenance(c) }
     }
 

@@ -4,7 +4,7 @@ import Testing
 @testable import NOOPBluetooth
 
 @MainActor
-private final class MockRadio: Radio {
+final class MockRadio: Radio {
     var receive: ((RadioEvent) -> Void)?
     var started = 0, scanning = false
     var links: [(UUID, UUID)] = []
@@ -35,7 +35,7 @@ private final class MockRadio: Radio {
 }
 
 @MainActor
-private final class Store {
+final class Store {
     enum Failure: Error { case full }
     var batches: [StrapBatch] = []
     var pause = false, reject = false
@@ -49,7 +49,7 @@ private final class Store {
 }
 
 @MainActor
-private func eventually(_ condition: () -> Bool) async throws {
+func eventually(_ condition: () -> Bool) async throws {
     let until = ContinuousClock.now + .seconds(3)
     while !condition(), ContinuousClock.now < until {
         try await Task.sleep(for: .milliseconds(1))
@@ -58,7 +58,7 @@ private func eventually(_ condition: () -> Bool) async throws {
 }
 
 @MainActor
-private final class Fixture {
+final class Fixture {
     let radio = MockRadio(), store = Store()
     let device: StrapDevice
     let client: StrapClient
